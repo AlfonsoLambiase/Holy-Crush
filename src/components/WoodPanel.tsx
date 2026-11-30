@@ -15,6 +15,8 @@ type WoodPanelProps = {
   panelClassName?: string;
   contentClassName?: string;
   backdropClassName?: string;
+  /** Oscura solo la pergamena e i contenuti (filter, senza rettangolo nero). */
+  panelDimClassName?: string;
   dismissible?: boolean;
   /** Default true; popup stretti possono tagliare titoli larghi. */
   contentClipX?: boolean;
@@ -31,6 +33,7 @@ export function WoodPanel({
   panelClassName = "w-[min(88vw,28rem,calc(92dvh*863/1152))]",
   contentClassName = "inset-[11%] px-[6%] py-1",
   backdropClassName = "bg-black/55",
+  panelDimClassName,
   dismissible = true,
   contentClipX = true,
   panelStyle,
@@ -56,8 +59,8 @@ export function WoodPanel({
     >
       <div
         className={`relative aspect-[863/1152] ${panelClassName} max-h-[92dvh] shrink-0 ${
-          leaving ? "popup-panel-out" : "popup-panel-in"
-        }`}
+          panelDimClassName ?? ""
+        } ${leaving ? "popup-panel-out" : "popup-panel-in"}`}
         style={panelStyle}
         onClick={(event) => event.stopPropagation()}
       >
@@ -69,7 +72,7 @@ export function WoodPanel({
           width={863}
         />
         <div
-          className={`absolute ${contentClassName} flex min-h-0 flex-col overscroll-y-contain text-center [-webkit-overflow-scrolling:touch] ${
+          className={`absolute ${contentClassName} z-10 flex min-h-0 flex-col overscroll-y-contain text-center [-webkit-overflow-scrolling:touch] ${
             contentClipX ? "overflow-x-hidden" : "overflow-x-visible"
           } ${
             contentAlign === "start"

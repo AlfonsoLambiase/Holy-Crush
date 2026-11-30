@@ -4,6 +4,7 @@ import Image from "next/image";
 import {App} from "@capacitor/app";
 import {Capacitor} from "@capacitor/core";
 import {useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore} from "react";
+import {createPortal} from "react-dom";
 
 import {
   CLOUD_CURTAIN_HOLD_MS,
@@ -41,9 +42,15 @@ import {playClick, playNoTouch} from "@/settings/click";
 import {useGoogleAuth} from "@/settings/google-auth";
 import {getRemoteSaveRevision, startAccountSave, subscribeRemoteSave} from "@/settings/account-save";
 import {isEffectsEnabled, setEffectsEnabled} from "@/settings/effects";
-import {type GameModeId, setGameMode} from "@/settings/game-mode";
+import {type GameModeId, getGameMode, setGameMode} from "@/settings/game-mode";
 import {isMusicEnabled, setMusicEnabled} from "@/settings/music";
-import {getStageIndex, isOldTestamentUnlocked, prepareEnterWorld} from "@/settings/progress";
+import {
+  getStageIndex,
+  isOldTestamentUnlocked,
+  prepareEnterWorld,
+  readProgressForMode,
+} from "@/settings/progress";
+import {subscribeLevelWon} from "@/settings/local-save-signal";
 import {getNativeAppVersion} from "@/settings/app-version-config";
 import {playStageTrack, playTrack, stopTrack} from "@/settings/soundtrack";
 
@@ -121,6 +128,16 @@ type MenuPanel = (typeof MENU_BUTTONS)[number]["panel"];
 const PANEL_LANGUAGE_VALUE_CLASS =
   "font-display text-xl font-bold text-[#fff8dc] sm:text-2xl";
 
+const ACCESS_ACCOUNT_LINE_CLASS =
+  "w-full text-center font-display text-[clamp(1rem,3.8vw,1.22rem)] font-bold leading-snug text-[#fff8dc]";
+
+const readSavedProgress = (): {stage: number; level: number} => {
+  const mode = getGameMode();
+  const {stage, cleared} = readProgressForMode(mode);
+
+  return {stage: stage + 1, level: Math.max(1, cleared + 1)};
+};
+
 type TestamentCardProps = {
   label: string;
   src: string;
@@ -175,7 +192,7 @@ function TestamentCard({
       >
         {label}
       </span>
-      <span className="relative min-h-0 w-full flex-1">
+      <span className="relative min-h-0 w-full flex-1 overflow-hidden @container">
         <Image
           alt=""
           className={`object-cover object-center ${disabled ? "brightness-[0.38] saturate-[0.45]" : ""}`}
@@ -184,8 +201,10 @@ function TestamentCard({
           src={src}
         />
         {disabled && lockLabel ? (
-          <span className="absolute inset-0 flex items-center justify-center bg-black/58 px-3 text-center font-display text-[clamp(0.78rem,2.7vw,1.05rem)] font-bold leading-snug text-[#fff8dc]">
-            <span style={{textShadow: PANEL_TEXT_GLOW}}>{lockLabel}</span>
+          <span className="absolute inset-0 flex items-center justify-center bg-black/58 px-[8%] py-[6%] text-center font-display text-[length:clamp(0.6rem,5.2cqi,1.02rem)] font-bold leading-snug text-white max-[420px]:text-[length:clamp(0.52rem,4.4cqi,0.74rem)]">
+            <span className="max-w-full" style={{textShadow: PANEL_TEXT_GLOW}}>
+              {lockLabel}
+            </span>
           </span>
         ) : null}
       </span>
@@ -243,7 +262,8 @@ function SettingsPrivacyRows({t}: {t: (key: string) => string}) {
   const termsUrl = HOLY_CRUSH_TERMS_OF_USE_URL.trim();
   const deleteAccountUrl = HOLY_CRUSH_DELETE_ACCOUNT_URL.trim();
   const showPrivacyOptions = isAndroidNative && shouldShowPrivacyOptionsEntry();
-  const showLegalLinks = Boolean(privacyUrl || termsUrl || deleteAccountUrl);
+  const showCredits = true;
+  const showLegalLinks = Boolean(privacyUrl || termsUrl || deleteAccountUrl || showCredits);
   const showUmpSection = isAndroidNative && (showPrivacyOptions || isUmpResetConsentButtonEnabled());
 
   if (!showLegalLinks && !showUmpSection) return null;
@@ -297,6 +317,14 @@ function SettingsPrivacyRows({t}: {t: (key: string) => string}) {
             {t("settingsTermsOfUse")}
           </button>
         ) : null}
+        <button
+          className={SETTINGS_LINK_BTN_CLASS}
+          disabled={busyKey !== null}
+          type="button"
+          onClick={() => playNoTouch()}
+        >
+          {t("settingsCredits")}
+        </button>
         {deleteAccountUrl ? (
           <button
             className={SETTINGS_LINK_BTN_CLASS}
@@ -349,13 +377,60 @@ function GoogleMark() {
   );
 }
 
-function AccessPanel() {
+function AccessPanel({
+  onSignOutConfirmOpenChange,
+}: {
+  onSignOutConfirmOpenChange?: (open: boolean) => void;
+}) {
   const {t} = useLanguage();
   const auth = useGoogleAuth();
+  const [webAccessPreview, setWebAccessPreview] = useState(false);
+  const [signOutConfirmOpen, setSignOutConfirmOpen] = useState(false);
+  const [levelWonTick, setLevelWonTick] = useState(0);
+  const remoteRevision = useSyncExternalStore(subscribeRemoteSave, getRemoteSaveRevision, () => 0);
   const busy = auth.phase !== "idle";
-  const accountName = auth.user ? auth.user.displayName ?? t("googlePlayer") : null;
+  const signedIn = Boolean(auth.user) || (!auth.native && webAccessPreview);
+  const accountName = auth.user?.displayName ?? t("googlePlayer");
+  const savedProgress = readSavedProgress();
+
+  useEffect(() => subscribeLevelWon(() => setLevelWonTick((tick) => tick + 1)), []);
+
+  void remoteRevision;
+  void levelWonTick;
+
+  const setSignOutConfirm = (open: boolean) => {
+    setSignOutConfirmOpen(open);
+    onSignOutConfirmOpenChange?.(open);
+  };
+
+  const completeSignOut = () => {
+    if (auth.user) auth.signOut();
+    else setWebAccessPreview(false);
+
+    setSignOutConfirm(false);
+  };
+
+  useEffect(
+    () => () => {
+      onSignOutConfirmOpenChange?.(false);
+    },
+    [onSignOutConfirmOpenChange],
+  );
+
+  useEffect(() => {
+    if (!signOutConfirmOpen) return;
+
+    const prev = document.body.style.overflow;
+
+    document.body.style.overflow = "hidden";
+
+    return () => {
+      document.body.style.overflow = prev;
+    };
+  }, [signOutConfirmOpen]);
 
   return (
+  <>
     <div className="flex w-full flex-col items-center pb-[env(safe-area-inset-bottom)]">
       <GoldTitle titleClassName={PANEL_SECTION_TITLE_CLASS} titleStyle={PANEL_TITLE_STYLE}>
         {t("access")}
@@ -365,23 +440,29 @@ function AccessPanel() {
           <p className={PANEL_STATUS_CLASS} style={PANEL_TITLE_STYLE}>
             {t("loading")}
           </p>
-        ) : !auth.native ? (
-          <p className={PANEL_STATUS_CLASS} style={PANEL_TITLE_STYLE}>
-            {t("googleSignInAndroidOnly")}
-          </p>
-        ) : accountName ? (
+        ) : signedIn ? (
           <>
-            <p className={`${PANEL_STATUS_CLASS} w-full truncate`} style={PANEL_TITLE_STYLE}>
-              {accountName}
-            </p>
+            <div className="flex w-full flex-col items-center gap-2">
+              <p className={ACCESS_ACCOUNT_LINE_CLASS} style={PANEL_TITLE_STYLE}>
+                <span>{t("googleAccountUserLabel")} </span>
+                <span className="font-normal">{accountName}</span>
+              </p>
+              <p className={ACCESS_ACCOUNT_LINE_CLASS} style={PANEL_TITLE_STYLE}>
+                <span>{t("googleLastSaveStage")} </span>
+                <span className="font-normal tabular-nums">{savedProgress.stage}</span>
+              </p>
+              <p className={ACCESS_ACCOUNT_LINE_CLASS} style={PANEL_TITLE_STYLE}>
+                <span>{t("googleLastSaveLevel")} </span>
+                <span className="font-normal tabular-nums">{savedProgress.level}</span>
+              </p>
+            </div>
             <button
-              className={`${PANEL_STATUS_CLASS} disabled:opacity-60`}
+              className={`${SETTINGS_LINK_BTN_CLASS} mt-1 inline-flex shrink-0 !w-auto !max-w-none !px-2.5 !py-2 disabled:opacity-60`}
               disabled={busy}
-              style={PANEL_TITLE_STYLE}
               type="button"
               onClick={() => {
                 playClick();
-                auth.signOut();
+                setSignOutConfirm(true);
               }}
             >
               {t("googleSignOut")}
@@ -400,7 +481,9 @@ function AccessPanel() {
               type="button"
               onClick={() => {
                 playClick();
-                auth.signIn();
+
+                if (auth.native) auth.signIn();
+                else setWebAccessPreview(true);
               }}
             >
               <GoogleMark />
@@ -410,23 +493,68 @@ function AccessPanel() {
             </button>
           </>
         )}
-        {auth.phase === "signing-in" ? (
+        {auth.native && auth.phase === "signing-in" ? (
           <p className={PANEL_STATUS_CLASS} style={PANEL_TITLE_STYLE}>
             {t("googleSigningIn")}
           </p>
         ) : null}
-        {auth.notice === "cancelled" ? (
+        {auth.native && auth.notice === "cancelled" ? (
           <p className={PANEL_STATUS_CLASS} style={PANEL_TITLE_STYLE}>
             {t("googleSignInCancelled")}
           </p>
         ) : null}
-        {auth.notice === "failed" || auth.notice === "developer" ? (
+        {auth.native && (auth.notice === "failed" || auth.notice === "developer") ? (
           <p className={`${PANEL_STATUS_CLASS} text-[#ffb4a2]`} role="alert" style={PANEL_TITLE_STYLE}>
             {t(auth.notice === "developer" ? "googleSignInDeveloper" : "googleSignInFailed")}
           </p>
         ) : null}
       </div>
     </div>
+    {signOutConfirmOpen && typeof document !== "undefined"
+      ? createPortal(
+          <div className="fixed inset-0 z-[200] touch-none overflow-hidden">
+            <div aria-hidden className="absolute inset-0 bg-black/65" />
+            <div
+              aria-labelledby="google-sign-out-confirm"
+              aria-modal="true"
+              className="relative z-10 flex h-full items-center justify-center px-4"
+              role="dialog"
+            >
+              <div className="flex w-full max-w-sm touch-auto flex-col items-center gap-4 text-center">
+                <p className={PANEL_STATUS_CLASS} id="google-sign-out-confirm" style={PANEL_TITLE_STYLE}>
+                  {t("googleSignOutConfirm")}
+                </p>
+                <div className="flex w-full max-w-[11rem] flex-col gap-2">
+                  <button
+                    className={`${SETTINGS_LINK_BTN_CLASS} max-w-none`}
+                    disabled={busy}
+                    type="button"
+                    onClick={() => {
+                      playClick();
+                      completeSignOut();
+                    }}
+                  >
+                    {t("confirm")}
+                  </button>
+                  <button
+                    className={`${SETTINGS_LINK_BTN_CLASS} max-w-none`}
+                    disabled={busy}
+                    type="button"
+                    onClick={() => {
+                      playClick();
+                      setSignOutConfirm(false);
+                    }}
+                  >
+                    {t("cancel")}
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>,
+          document.body,
+        )
+      : null}
+  </>
   );
 }
 
@@ -575,6 +703,7 @@ export function HomeScreen() {
   const testStartMode = testStartModeDraft ?? storedTestStartMode;
   const [pressedPanel, setPressedPanel] = useState<MenuButtonKey | null>(null);
   const [openPanel, setOpenPanel] = useState<MenuPanel | null>(null);
+  const [accessSignOutConfirm, setAccessSignOutConfirm] = useState(false);
   const [isMusicOn, setIsMusicOn] = useState(isMusicEnabled);
   const [isEffectsOn, setIsEffectsOn] = useState(isEffectsEnabled);
   const remoteRevision = useSyncExternalStore(subscribeRemoteSave, getRemoteSaveRevision, () => 0);
@@ -938,8 +1067,15 @@ export function HomeScreen() {
       {openPanel && (
         <WoodPanel
           alt={t(openPanel)}
+          backdropClassName={
+            accessSignOutConfirm && openPanel === "access" ? "bg-black/82" : "bg-black/55"
+          }
           className="absolute inset-0 z-20"
           contentAlign="start"
+          dismissible={!accessSignOutConfirm || openPanel !== "access"}
+          panelDimClassName={
+            accessSignOutConfirm && openPanel === "access" ? "brightness-[0.38]" : undefined
+          }
           onClose={() => setOpenPanel(null)}
         >
           {openPanel === "settings" ? (
@@ -1017,10 +1153,11 @@ export function HomeScreen() {
           ) : openPanel === "share" ? (
             <SharePanel />
           ) : (
-            <AccessPanel />
+            <AccessPanel onSignOutConfirmOpenChange={setAccessSignOutConfirm} />
           )}
         </WoodPanel>
       )}
+
       </div>
       )}
 
