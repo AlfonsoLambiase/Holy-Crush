@@ -5,28 +5,19 @@ import {Share} from "@capacitor/share";
 import {useState} from "react";
 
 import {GoldTitle} from "@/components/GoldTitle";
+import {
+  PANEL_ACCENT_BORDER_COLOR,
+  PANEL_BODY_TEXT_STYLE,
+  PANEL_SECTION_TITLE_CLASS,
+  PANEL_SHARE_BODY_CLASS,
+  PANEL_TITLE_STYLE,
+} from "@/components/home-panel-styles";
 import {useLanguage} from "@/language/LanguageProvider";
 import {playClick, playNoTouch} from "@/settings/click";
 import {resolveGameShareUrl} from "@/settings/share-link";
 
-const PANEL_TEXT_GLOW =
-  "0 0 8px rgba(255,236,170,0.55), 0 2px 2px rgba(0,0,0,0.45)";
-
-const PANEL_OUTLINE: React.CSSProperties = {
-  WebkitTextStroke: "2px #2a160ccc",
-  paintOrder: "stroke fill",
-};
-
-const PANEL_TITLE_STYLE: React.CSSProperties = {
-  textShadow: PANEL_TEXT_GLOW,
-  ...PANEL_OUTLINE,
-};
-
-const PANEL_SECTION_TITLE_CLASS =
-  "font-display text-xl font-bold text-[#ffd76a] max-[380px]:text-lg sm:text-2xl md:text-3xl";
-
 const SHARE_ICON_CLASS =
-  "flex h-[min(14vw,4rem)] w-[min(14vw,4rem)] items-center justify-center rounded-full border-2 border-[#a67c22] bg-[#3d2614] text-[#fff8dc] shadow-[0_0_10px_rgba(255,214,120,0.35)] transition-transform duration-100 active:scale-95";
+  `flex h-[min(14vw,4rem)] w-[min(14vw,4rem)] items-center justify-center rounded-full border-2 border-[${PANEL_ACCENT_BORDER_COLOR}] bg-[#3d2614] text-[#fff8dc] shadow-[0_0_10px_rgba(255,214,120,0.35)] transition-transform duration-100 active:scale-95`;
 
 function WhatsAppIcon() {
   return (
@@ -181,8 +172,8 @@ export function SharePanel() {
       </GoldTitle>
 
       <p
-        className="mt-4 max-w-md px-2 text-center font-display text-[clamp(1.05rem,3.6vw,1.45rem)] font-bold leading-snug text-[#fff8dc] max-[700px]:mt-3 sm:mt-6 sm:text-xl"
-        style={PANEL_TITLE_STYLE}
+        className={`mt-4 max-w-md px-2 max-[700px]:mt-3 sm:mt-6 ${PANEL_SHARE_BODY_CLASS}`}
+        style={PANEL_BODY_TEXT_STYLE}
       >
         {t("shareBody")}
       </p>
@@ -228,8 +219,8 @@ export function SharePanel() {
 
       {copied ? (
         <p
-          className="mt-5 min-h-[1.25rem] font-display text-base font-bold text-[#ffd76a] sm:text-lg"
-          style={PANEL_TITLE_STYLE}
+          className="mt-5 min-h-[1.25rem] font-display text-lg font-bold text-[#f7f0dc] sm:text-xl"
+          style={PANEL_BODY_TEXT_STYLE}
         >
           {t("shareLinkCopied")}
         </p>

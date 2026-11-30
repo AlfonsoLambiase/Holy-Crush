@@ -15,7 +15,10 @@ import {
 import {LANGUAGE_LABELS, LANGUAGES} from "@/language";
 import {GoldTitle} from "@/components/GoldTitle";
 import {
-  PANEL_OUTLINE,
+  PANEL_ACCESS_ACCOUNT_LINE_CLASS,
+  PANEL_ACCESS_BODY_CLASS,
+  PANEL_BODY_TEXT_STYLE,
+  PANEL_CREAM_TEXT_STYLE,
   PANEL_SECTION_TITLE_CLASS,
   PANEL_STATUS_CLASS,
   PANEL_TEXT_GLOW,
@@ -127,9 +130,6 @@ type MenuPanel = (typeof MENU_BUTTONS)[number]["panel"];
 
 const PANEL_LANGUAGE_VALUE_CLASS =
   "font-display text-xl font-bold text-[#fff8dc] sm:text-2xl";
-
-const ACCESS_ACCOUNT_LINE_CLASS =
-  "w-full text-center font-display text-[clamp(1rem,3.8vw,1.22rem)] font-bold leading-snug text-[#fff8dc]";
 
 const readSavedProgress = (): {stage: number; level: number} => {
   const mode = getGameMode();
@@ -437,21 +437,21 @@ function AccessPanel({
       </GoldTitle>
       <div className="mt-4 flex w-full max-w-sm flex-col items-center gap-3 max-[700px]:mt-3 sm:mt-6 sm:gap-4">
         {!auth.ready ? (
-          <p className={PANEL_STATUS_CLASS} style={PANEL_TITLE_STYLE}>
+          <p className={PANEL_ACCESS_BODY_CLASS} style={PANEL_BODY_TEXT_STYLE}>
             {t("loading")}
           </p>
         ) : signedIn ? (
           <>
             <div className="flex w-full flex-col items-center gap-2">
-              <p className={ACCESS_ACCOUNT_LINE_CLASS} style={PANEL_TITLE_STYLE}>
+              <p className={PANEL_ACCESS_ACCOUNT_LINE_CLASS} style={PANEL_BODY_TEXT_STYLE}>
                 <span>{t("googleAccountUserLabel")} </span>
                 <span className="font-normal">{accountName}</span>
               </p>
-              <p className={ACCESS_ACCOUNT_LINE_CLASS} style={PANEL_TITLE_STYLE}>
+              <p className={PANEL_ACCESS_ACCOUNT_LINE_CLASS} style={PANEL_BODY_TEXT_STYLE}>
                 <span>{t("googleLastSaveStage")} </span>
                 <span className="font-normal tabular-nums">{savedProgress.stage}</span>
               </p>
-              <p className={ACCESS_ACCOUNT_LINE_CLASS} style={PANEL_TITLE_STYLE}>
+              <p className={PANEL_ACCESS_ACCOUNT_LINE_CLASS} style={PANEL_BODY_TEXT_STYLE}>
                 <span>{t("googleLastSaveLevel")} </span>
                 <span className="font-normal tabular-nums">{savedProgress.level}</span>
               </p>
@@ -470,7 +470,7 @@ function AccessPanel({
           </>
         ) : (
           <>
-            <p className={PANEL_STATUS_CLASS} style={PANEL_TITLE_STYLE}>
+            <p className={PANEL_ACCESS_BODY_CLASS} style={PANEL_BODY_TEXT_STYLE}>
               {t("googleSignInSaveProgress")}
             </p>
             <button
@@ -494,17 +494,21 @@ function AccessPanel({
           </>
         )}
         {auth.native && auth.phase === "signing-in" ? (
-          <p className={PANEL_STATUS_CLASS} style={PANEL_TITLE_STYLE}>
+          <p className={PANEL_ACCESS_BODY_CLASS} style={PANEL_BODY_TEXT_STYLE}>
             {t("googleSigningIn")}
           </p>
         ) : null}
         {auth.native && auth.notice === "cancelled" ? (
-          <p className={PANEL_STATUS_CLASS} style={PANEL_TITLE_STYLE}>
+          <p className={PANEL_ACCESS_BODY_CLASS} style={PANEL_BODY_TEXT_STYLE}>
             {t("googleSignInCancelled")}
           </p>
         ) : null}
         {auth.native && (auth.notice === "failed" || auth.notice === "developer") ? (
-          <p className={`${PANEL_STATUS_CLASS} text-[#ffb4a2]`} role="alert" style={PANEL_TITLE_STYLE}>
+          <p
+            className={`${PANEL_ACCESS_BODY_CLASS} text-[#ffb4a2]`}
+            role="alert"
+            style={{...PANEL_BODY_TEXT_STYLE, color: "#ffb4a2"}}
+          >
             {t(auth.notice === "developer" ? "googleSignInDeveloper" : "googleSignInFailed")}
           </p>
         ) : null}
@@ -521,7 +525,7 @@ function AccessPanel({
               role="dialog"
             >
               <div className="flex w-full max-w-sm touch-auto flex-col items-center gap-4 text-center">
-                <p className={PANEL_STATUS_CLASS} id="google-sign-out-confirm" style={PANEL_TITLE_STYLE}>
+                <p className={PANEL_ACCESS_BODY_CLASS} id="google-sign-out-confirm" style={PANEL_BODY_TEXT_STYLE}>
                   {t("googleSignOutConfirm")}
                 </p>
                 <div className="flex w-full max-w-[11rem] flex-col gap-2">
@@ -631,7 +635,7 @@ function LanguageArrow({direction, onClick}: {direction: -1 | 1; onClick: () => 
   return (
     <button
       aria-label={isLeft ? "previous language" : "next language"}
-      className="px-1.5 py-1 font-accent text-xl font-bold leading-none text-[#ffd76a] sm:text-2xl"
+      className="px-1.5 py-1 font-accent text-xl font-bold leading-none text-[#fff8dc] sm:text-2xl"
       type="button"
       onClick={() => {
         setZoomKey((key) => key + 1);
@@ -641,7 +645,7 @@ function LanguageArrow({direction, onClick}: {direction: -1 | 1; onClick: () => 
       <span
         key={zoomKey}
         className={`inline-block ${zoomKey > 0 ? "language-arrow-zoom" : ""}`}
-        style={PANEL_OUTLINE}
+        style={PANEL_CREAM_TEXT_STYLE}
       >
         {isLeft ? "‹" : "›"}
       </span>
@@ -1135,7 +1139,7 @@ export function HomeScreen() {
                     setLanguage(LANGUAGES[(index - 1 + LANGUAGES.length) % LANGUAGES.length]);
                   }}
                 />
-                <p className={PANEL_LANGUAGE_VALUE_CLASS} style={PANEL_TITLE_STYLE}>
+                <p className={PANEL_LANGUAGE_VALUE_CLASS} style={PANEL_CREAM_TEXT_STYLE}>
                   {LANGUAGE_LABELS[language]}
                 </p>
                 <LanguageArrow
