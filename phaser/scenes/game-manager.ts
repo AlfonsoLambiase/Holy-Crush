@@ -159,6 +159,10 @@ const THORN_SPLIT_MS = 340;
 const FIEND_AURA_TINT = 0xbb55ff;
 const FIEND_AURA_PULSE_MS = 880;
 const FIEND_AURA_ALPHA_PEAK = 0.68;
+const SPECIAL_AURA_TINT = 0xffd24a;
+const SPECIAL_AURA_PULSE_MS = 880;
+const SPECIAL_AURA_ALPHA_PEAK = 0.62;
+const SPECIAL_AURA_SCALE_MUL = 1.14;
 
 const ICE_ALPHA = 0.72;
 const BLOCK_ALPHA = 0.45;
@@ -192,6 +196,7 @@ export class GameManager extends Phaser.Scene {
   private covers: (Phaser.GameObjects.Image | null)[][] = [];
   private terrains: (Phaser.GameObjects.Image | null)[][] = [];
   private fiendGlows: (Phaser.GameObjects.Image | null)[][] = [];
+  private specialGlows: (Phaser.GameObjects.Image | null)[][] = [];
   private pieces: (Phaser.GameObjects.Image | null)[][] = [];
   private board: number[][] = [];
 
@@ -623,6 +628,7 @@ export class GameManager extends Phaser.Scene {
     this.covers = [];
     this.terrains = [];
     this.fiendGlows = [];
+    this.specialGlows = [];
 
     for (let row = 0; row < this.gridRows; row++) {
       const rowBlocks: (Phaser.GameObjects.Image | null)[] = [];
@@ -630,11 +636,13 @@ export class GameManager extends Phaser.Scene {
       const rowCovers: (Phaser.GameObjects.Image | null)[] = [];
       const rowTerrains: (Phaser.GameObjects.Image | null)[] = [];
       const rowGlows: (Phaser.GameObjects.Image | null)[] = [];
+      const rowSpecialGlows: (Phaser.GameObjects.Image | null)[] = [];
 
       for (let col = 0; col < this.gridCols; col++) {
         rowCovers.push(null);
         rowTerrains.push(null);
         rowGlows.push(null);
+        rowSpecialGlows.push(null);
 
         if (!this.isOpen(row, col)) {
           rowBlocks.push(null);
@@ -662,6 +670,7 @@ export class GameManager extends Phaser.Scene {
       this.covers.push(rowCovers);
       this.terrains.push(rowTerrains);
       this.fiendGlows.push(rowGlows);
+      this.specialGlows.push(rowSpecialGlows);
     }
 
     if (this.#shape) {
@@ -697,6 +706,7 @@ export class GameManager extends Phaser.Scene {
     }
 
     this.syncArt();
+    this.#syncAllSpecialGlows();
   }
 
   private spawnPiece(
@@ -732,6 +742,98 @@ export class GameManager extends Phaser.Scene {
     piece.setAngle(type === ROCKET_H ? 90 : 0);
     this.pieceScale = this.fitScale(piece);
     piece.setScale(this.pieceScale).setAlpha(1).setVisible(true);
+  }
+
+  private applySpecialGlowLook(glow: Phaser.GameObjects.Image, type: number): void {
+    glow.setTexture(this.textureKey(type));
+    glow.setAngle(type === ROCKET_H ? 90 : 0);
+    glow.setScale(this.fitScale(glow) * SPECIAL_AURA_SCALE_MUL);
+    glow.setVisible(true);
+  }
+
+  #clearSpecialGlow(row: number, col: number): void {
+    const layer = this.specialGlows;
+    const aura = layer[row]?.[col] ?? null;
+
+    if (!aura?.active) {
+      if (layer[row]) layer[row][col] = null;
+
+      return;
+    }
+
+    this.tweens.killTweensOf(aura);
+    aura.destroy();
+
+    if (layer[row]) layer[row][col] = null;
+  }
+
+  #restartSpecialAuraPulse(aura: Phaser.GameObjects.Image): void {
+    this.tweens.killTweensOf(aura);
+
+    if (!isEffectsEnabled()) {
+      aura.setAlpha(SPECIAL_AURA_ALPHA_PEAK * 0.55);
+
+      return;
+    }
+
+    const baseScale = aura.scaleX;
+    const alphaLo = SPECIAL_AURA_ALPHA_PEAK * 0.36;
+
+    aura.setAlpha(alphaLo);
+
+    this.tweens.add({
+      targets: aura,
+      alpha: SPECIAL_AURA_ALPHA_PEAK,
+      scaleX: baseScale * 1.07,
+      scaleY: baseScale * 1.07,
+      duration: SPECIAL_AURA_PULSE_MS / 2,
+      yoyo: true,
+      repeat: -1,
+      ease: "Sine.easeInOut",
+    });
+  }
+
+  #ensureSpecialAuraPulse(aura: Phaser.GameObjects.Image, force = false): void {
+    if (!aura.active) return;
+
+    if (!force && this.tweens.getTweensOf(aura).length > 0) return;
+
+    this.#restartSpecialAuraPulse(aura);
+  }
+
+  #syncSpecialGlow(row: number, col: number): void {
+    const type = this.board[row]?.[col];
+
+    if (type === undefined || type === EMPTY || !isSpecial(type)) {
+      this.#clearSpecialGlow(row, col);
+
+      return;
+    }
+
+    const layer = this.specialGlows;
+    let aura = layer[row]?.[col] ?? null;
+    const {x, y} = this.cellPos({r: row, c: col});
+
+    if (!aura?.active) {
+      aura = this.add.image(x, y, this.textureKey(type)).setOrigin(0.5);
+      aura.setBlendMode(Phaser.BlendModes.ADD);
+      this.mainContainer.add(aura);
+
+      if (layer[row]) layer[row][col] = aura;
+    }
+
+    this.applySpecialGlowLook(aura, type);
+    aura.setTint(SPECIAL_AURA_TINT);
+    aura.setPosition(x, y).setVisible(true);
+    this.#ensureSpecialAuraPulse(aura);
+  }
+
+  #syncAllSpecialGlows(): void {
+    for (let row = 0; row < this.gridRows; row++) {
+      for (let col = 0; col < this.gridCols; col++) {
+        this.#syncSpecialGlow(row, col);
+      }
+    }
   }
 
   //* La scena Phaser viene riusata. Senza reset, una vittoria col booster lascia isBusy e il livello dopo non riceve gli swipe.
@@ -1182,17 +1284,26 @@ export class GameManager extends Phaser.Scene {
     this.stopHintTimer();
     this.clearHint();
     this.isBusy = true;
+    const glowA = this.specialGlows[a.r]?.[a.c] ?? null;
+    const glowB = this.specialGlows[b.r]?.[b.c] ?? null;
+
     this.swapSprites(a, b);
+    this.swapSpecialGlows(a, b);
     swapCells(this.board, a, b);
-    await this.animateSwap(pieceA, pieceB);
+    await this.animateSwap(pieceA, pieceB, glowA, glowB);
+    this.#syncSpecialGlow(a.r, a.c);
+    this.#syncSpecialGlow(b.r, b.c);
     this.stackSprites();
 
     const activated = [a, b].filter((cell) => isSpecial(this.board[cell.r][cell.c]));
 
     if (!hasMatches(this.board, (row, col) => this.canMatch(row, col)) && activated.length === 0) {
       this.swapSprites(a, b);
+      this.swapSpecialGlows(a, b);
       swapCells(this.board, a, b);
-      await this.animateSwap(pieceA, pieceB);
+      await this.animateSwap(pieceA, pieceB, glowA, glowB);
+      this.#syncSpecialGlow(a.r, a.c);
+      this.#syncSpecialGlow(b.r, b.c);
       this.stackSprites();
       this.gameScene.audioManager.playAudio(assetConf.audio.error);
       this.isBusy = false;
@@ -1230,9 +1341,24 @@ export class GameManager extends Phaser.Scene {
     this.pieces[b.r][b.c] = tmp;
   }
 
+  private swapSpecialGlows(a: Cell, b: Cell): void {
+    const layer = this.specialGlows;
+    const rowA = layer[a.r];
+    const rowB = layer[b.r];
+
+    if (!rowA || !rowB) return;
+
+    const tmp = rowA[a.c];
+
+    rowA[a.c] = rowB[b.c];
+    rowB[b.c] = tmp;
+  }
+
   private async animateSwap(
     pieceA: Phaser.GameObjects.Image,
     pieceB: Phaser.GameObjects.Image,
+    glowA: Phaser.GameObjects.Image | null,
+    glowB: Phaser.GameObjects.Image | null,
   ): Promise<void> {
     const posA = {x: pieceA.x, y: pieceA.y};
     const posB = {x: pieceB.x, y: pieceB.y};
@@ -1240,10 +1366,23 @@ export class GameManager extends Phaser.Scene {
     this.mainContainer.bringToTop(pieceA);
     this.mainContainer.bringToTop(pieceB);
 
-    await Promise.all([
+    const moves: Promise<void>[] = [
       this.moveImage(pieceA, posB.x, posB.y, SWAP_MS),
       this.moveImage(pieceB, posA.x, posA.y, SWAP_MS),
-    ]);
+    ];
+
+    if (glowA?.active) {
+      moves.push(this.moveImage(glowA, posB.x, posB.y, SWAP_MS));
+    }
+
+    if (glowB?.active) {
+      moves.push(this.moveImage(glowB, posA.x, posA.y, SWAP_MS));
+    }
+
+    await Promise.all(moves);
+
+    if (glowA?.active) this.#ensureSpecialAuraPulse(glowA, true);
+    if (glowB?.active) this.#ensureSpecialAuraPulse(glowB, true);
   }
 
   //* Scopo: Distrugge i match, colpisce gli ostacoli, fa cadere i pezzi e ripete le cascate.
@@ -2502,16 +2641,23 @@ export class GameManager extends Phaser.Scene {
       for (const segment of segments) {
         const keptSprites: Phaser.GameObjects.Image[] = [];
         const keptTypes: number[] = [];
+        const keptGlows: (Phaser.GameObjects.Image | null)[] = [];
 
         for (const row of segment.slots) {
           const piece = this.pieces[row][col];
+          const glow = this.specialGlows[row]?.[col] ?? null;
 
           if (piece?.active && this.board[row][col] !== EMPTY) {
             keptSprites.push(piece);
             keptTypes.push(this.board[row][col]);
-          } else if (piece?.active) {
-            this.tweens.killTweensOf(piece);
-            piece.destroy();
+            keptGlows.push(glow);
+            if (this.specialGlows[row]) this.specialGlows[row][col] = null;
+          } else {
+            if (glow?.active) this.#clearSpecialGlow(row, col);
+            if (piece?.active) {
+              this.tweens.killTweensOf(piece);
+              piece.destroy();
+            }
           }
 
           this.pieces[row][col] = null;
@@ -2521,12 +2667,20 @@ export class GameManager extends Phaser.Scene {
         for (let i = 0; i < keptSprites.length; i++) {
           const row = segment.slots[i];
           const pos = this.cellPos({r: row, c: col});
+          const glow = keptGlows[i];
 
           this.pieces[row][col] = keptSprites[i];
           this.board[row][col] = keptTypes[i];
+          if (this.specialGlows[row]) this.specialGlows[row][col] = glow;
+
           this.tweens.killTweensOf(keptSprites[i]);
           this.applyPieceLook(keptSprites[i], keptTypes[i]);
           moves.push(this.moveImage(keptSprites[i], pos.x, pos.y, FALL_MS));
+
+          if (glow?.active) {
+            this.applySpecialGlowLook(glow, keptTypes[i]);
+            moves.push(this.moveImage(glow, pos.x, pos.y, FALL_MS));
+          }
         }
 
         if (!segment.refill) continue;
@@ -2642,6 +2796,10 @@ export class GameManager extends Phaser.Scene {
 
     const posFrom = this.cellPos(from);
     const posTo = this.cellPos(to);
+    const movedGlow = this.specialGlows[to.r]?.[to.c] ?? null;
+
+    if (this.specialGlows[to.r]) this.specialGlows[to.r][to.c] = null;
+    if (this.specialGlows[from.r]) this.specialGlows[from.r][from.c] = movedGlow;
 
     this.gameScene.audioManager.playAudio(assetConf.audio.fill);
 
@@ -2649,12 +2807,19 @@ export class GameManager extends Phaser.Scene {
       this.moveImage(pieceImg, posFrom.x, posFrom.y, SWAP_MS),
     ];
 
+    if (movedGlow?.active) {
+      this.tweens.killTweensOf(movedGlow);
+      moves.push(this.moveImage(movedGlow, posFrom.x, posFrom.y, SWAP_MS));
+    }
+
     if (coverImg?.active) {
       this.mainContainer.bringToTop(coverImg);
       moves.push(this.moveImage(coverImg, posTo.x, posTo.y, SWAP_MS));
     }
 
     await Promise.all(moves);
+    this.#syncSpecialGlow(from.r, from.c);
+    this.#syncSpecialGlow(to.r, to.c);
     this.#syncFiendGlow(from.r, from.c, this.obstacles[from.r]?.[from.c] ?? null);
     this.#syncFiendGlow(to.r, to.c, this.obstacles[to.r]?.[to.c] ?? null);
     this.stackSprites();
@@ -2953,6 +3118,13 @@ export class GameManager extends Phaser.Scene {
     if (this.boardPlate?.rim.active) this.mainContainer.bringToTop(this.boardPlate.rim);
 
     raise(this.terrains);
+
+    for (const row of this.specialGlows) {
+      for (const aura of row) {
+        if (aura?.active) this.mainContainer.bringToTop(aura);
+      }
+    }
+
     raise(this.pieces);
     raise(this.covers);
 
@@ -2984,6 +3156,7 @@ export class GameManager extends Phaser.Scene {
       }
     }
 
+    this.#syncAllSpecialGlows();
     this.stackSprites();
   }
 
@@ -3063,6 +3236,9 @@ export class GameManager extends Phaser.Scene {
         this.applyPieceLook(piece, this.board[row][col]);
       }
     }
+
+    this.#syncAllSpecialGlows();
+    this.stackSprites();
   }
 
   private moveImage(

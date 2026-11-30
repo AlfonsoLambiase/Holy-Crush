@@ -12,6 +12,7 @@ import {AudioManager} from "../components/audioManager";
 import {StarsEffectManager} from "../components/starsEffectManager";
 import {CandyCrushAssetConf} from "../shared/config/asset-conf.const";
 import {EventBus, PhaserEvents} from "../shared/event-bus";
+import {WIN_OUTRO_DELAY_MS} from "../shared/win-celebration.const";
 import {popupPlateScale} from "../shared/popup-plate-scale";
 import {getViewportGlobalScale} from "../shared/viewport-scale";
 import {movesOutPopupTextScale, showWatchAdPopup} from "../shared/watch-ad-popup";
@@ -133,13 +134,15 @@ export class Game extends Phaser.Scene {
     this.gameManager.isGameOver = true;
     this.gameManager.canShoot = false;
 
-    const delay = won ? 1200 : 1000;
+    const delay = won ? WIN_OUTRO_DELAY_MS : 1000;
 
     this.audioManager.playAudio(won ? assetConf.audio.endWin : assetConf.audio.endFailed);
 
-    if (won) EventBus.emit(PhaserEvents.END_WIN);
+    if (won) EventBus.emit(PhaserEvents.WIN_CONFETTI);
 
     this.time.delayedCall(delay, () => {
+      if (won) EventBus.emit(PhaserEvents.END_WIN);
+
       this.#openOutro(won ? "Win" : "Failed");
     });
   }

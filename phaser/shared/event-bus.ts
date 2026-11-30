@@ -5,6 +5,7 @@ export const PhaserEvents = {
   END_WIN: "endWin",
   EXIT_GAME: "exitGame",
   OPENING_READY: "openingReady",
+  WIN_CONFETTI: "winConfetti",
 } as const;
 
 export type PhaserEvent = (typeof PhaserEvents)[keyof typeof PhaserEvents];

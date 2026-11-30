@@ -1,5 +1,10 @@
 import type {GridSymbol} from "../grid/create-grid";
-import {STAGE_01_TWO_GOALS_FROM_LOCAL_LEVEL} from "../grid/stage-01/mission.const";
+import {
+  STAGE_01_SPARSE_OBSTACLE_KINDS_MIN,
+  STAGE_01_SPARSE_OBSTACLE_PER_KIND_MAX,
+  STAGE_01_THREE_GOALS_FROM_LOCAL_LEVEL,
+  STAGE_01_TWO_GOALS_FROM_LOCAL_LEVEL,
+} from "../grid/stage-01/mission.const";
 import type {ObstacleCell} from "./obstacles";
 
 //* Una sola continuazione a partita. Il testo movesOutBody dice lo stesso numero.
@@ -90,14 +95,44 @@ export const goalCountForStage = (stageIndex: number): number =>
   clamp(stageIndex + 1, 1, 4);
 
 export const goalCountForProgression = (progression: MissionProgression): number => {
-  if (
-    progression.stageIndex === 0 &&
-    progression.localLevel >= STAGE_01_TWO_GOALS_FROM_LOCAL_LEVEL
-  ) {
-    return 2;
+  if (progression.stageIndex !== 0) {
+    return goalCountForStage(progression.stageIndex);
   }
 
-  return goalCountForStage(progression.stageIndex);
+  if (progression.localLevel < STAGE_01_TWO_GOALS_FROM_LOCAL_LEVEL) {
+    return 1;
+  }
+
+  return 2;
+};
+
+const stage01HasSparseObstacleMix = (cells: GridSymbol[][]): boolean => {
+  const kindsWithLowCount = OBSTACLE_KINDS.filter((kind) => {
+    const total = countSymbol(cells, OBSTACLE[kind]);
+
+    return total > 0 && total <= STAGE_01_SPARSE_OBSTACLE_PER_KIND_MAX;
+  });
+
+  return kindsWithLowCount.length >= STAGE_01_SPARSE_OBSTACLE_KINDS_MIN;
+};
+
+/** Stage 1 dal liv. 6: fino a 3 obiettivi se la griglia ha pochi ostacoli di tipi diversi. */
+export const goalCountForGrid = (
+  cells: GridSymbol[][],
+  progression: MissionProgression,
+): number => {
+  const base = goalCountForProgression(progression);
+
+  if (
+    progression.stageIndex === 0 &&
+    progression.localLevel >= STAGE_01_THREE_GOALS_FROM_LOCAL_LEVEL &&
+    countSymbol(cells, ["0"]) > 0 &&
+    stage01HasSparseObstacleMix(cells)
+  ) {
+    return Math.max(base, 3);
+  }
+
+  return base;
 };
 
 //* Icona dell'ostacolo più duro presente, così il giocatore riconosce il disegno.
@@ -120,6 +155,8 @@ const baseMoves = (rows: number, obstacles: number, hasObstacleGoals: boolean): 
 const STAGE_01_COLLECT_LEVEL_MIN = 2;
 const STAGE_01_COLLECT_LEVEL_MAX = 20;
 const STAGE_01_TWO_GOALS_COLLECT_BOOST = 1.12;
+const STAGE_01_THREE_GOALS_COLLECT_BOOST = 1.06;
+const STAGE_01_THREE_GOALS_MOVE_PENALTY = 3;
 
 /** Stage 1 (dal liv. 2): pezzi da raccogliere per mossa, sale fino alla fine dello stage. */
 const stage01CollectPerMove = (localLevel: number): number => {
@@ -168,6 +205,10 @@ const scaleCollectTarget = (
       perMove *= STAGE_01_TWO_GOALS_COLLECT_BOOST;
     }
 
+    if (goalCount >= 3) {
+      perMove *= STAGE_01_THREE_GOALS_COLLECT_BOOST;
+    }
+
     const floor = stage01CollectFloor(progression.localLevel);
     const cap = stage01CollectCap(progression.localLevel);
     let target = Math.round(moves * perMove);
@@ -192,7 +233,13 @@ const scaleMoves = (
   progression: MissionProgression,
   goalCount: number,
 ): number => {
-  if (progression.stageIndex === 0) return moves;
+  if (progression.stageIndex === 0) {
+    if (goalCount >= 3) {
+      return clamp(moves - STAGE_01_THREE_GOALS_MOVE_PENALTY, 14, 42);
+    }
+
+    return moves;
+  }
 
   const progress = levelProgress(progression);
   const stagePenalty = progression.stageIndex * 2;
@@ -282,7 +329,7 @@ const buildGoals = (
   pieceIcon: string,
   progression: MissionProgression,
 ): MissionGoal[] => {
-  const goalCount = goalCountForProgression(progression);
+  const goalCount = goalCountForGrid(cells, progression);
   const ranked = OBSTACLE_KINDS.map((kind) => ({
     kind,
     total: countSymbol(cells, OBSTACLE[kind]),

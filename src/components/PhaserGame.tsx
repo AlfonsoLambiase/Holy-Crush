@@ -55,7 +55,7 @@ export function PhaserGame({bootStart = "default", onExit}: PhaserGameProps) {
 
       const handleExit = () => onExitRef.current();
       const handleReady = () => setIsLoading(false);
-      const handleWin = () => {
+      const handleWinConfetti = () => {
         const api = confettiRef.current;
 
         if (!api) return;
@@ -64,16 +64,23 @@ export function PhaserGame({bootStart = "default", onExit}: PhaserGameProps) {
         stopWinRef.current = playWinConfetti(api);
       };
 
+      const handleEndWin = () => {
+        stopWinRef.current?.();
+        stopWinRef.current = null;
+      };
+
       EventBus.on(PhaserEvents.EXIT_GAME, handleExit);
       EventBus.on(PhaserEvents.END_GAME, handleExit);
       EventBus.on(PhaserEvents.OPENING_READY, handleReady);
-      EventBus.on(PhaserEvents.END_WIN, handleWin);
+      EventBus.on(PhaserEvents.WIN_CONFETTI, handleWinConfetti);
+      EventBus.on(PhaserEvents.END_WIN, handleEndWin);
 
       unbind = () => {
         EventBus.off(PhaserEvents.EXIT_GAME, handleExit);
         EventBus.off(PhaserEvents.END_GAME, handleExit);
         EventBus.off(PhaserEvents.OPENING_READY, handleReady);
-        EventBus.off(PhaserEvents.END_WIN, handleWin);
+        EventBus.off(PhaserEvents.WIN_CONFETTI, handleWinConfetti);
+        EventBus.off(PhaserEvents.END_WIN, handleEndWin);
       };
 
       game = createGame({

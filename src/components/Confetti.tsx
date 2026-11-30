@@ -2,6 +2,7 @@
 
 import {forwardRef, useCallback, useImperativeHandle, useRef} from "react";
 import confetti from "canvas-confetti";
+import {WIN_OUTRO_DELAY_MS} from "@game/shared/win-celebration.const";
 
 export type ConfettiRef = {
   fire: (options?: confetti.Options) => void;
@@ -11,17 +12,22 @@ type ConfettiProps = React.ComponentPropsWithoutRef<"canvas"> & {
   options?: confetti.Options;
 };
 
-const WIN_COLORS = ["#f6c945", "#ffffff", "#9fd4f5"];
-const WIN_BURST = {
-  colors: WIN_COLORS,
-  ticks: 130,
-  gravity: 1.05,
-  startVelocity: 34,
-};
+const WIN_COLORS = [
+  "#ffd76a",
+  "#f6c945",
+  "#e8b42a",
+  "#ffffff",
+  "#f7f7ff",
+  "#9fd4f5",
+  "#6ec5f0",
+  "#b8e8ff",
+];
 
-//* Dal basso verso l’alto centro (sinistra → destra-su, destra → sinistra-su).
-const BOTTOM_LEFT_TO_CENTER = 52;
-const BOTTOM_RIGHT_TO_CENTER = 128;
+const FIREWORKS_TICK_MS = 420;
+const FIREWORKS_PARTICLE_CAP = 52;
+const FIREWORKS_PARTICLE_MIN = 22;
+
+const randomInRange = (min: number, max: number) => Math.random() * (max - min) + min;
 
 export const Confetti = forwardRef<ConfettiRef, ConfettiProps>(function Confetti(
   {options, ...rest},
@@ -54,35 +60,55 @@ export const Confetti = forwardRef<ConfettiRef, ConfettiProps>(function Confetti
   return <canvas ref={canvasRef} {...rest} />;
 });
 
-const fireFromBottomCorners = (api: ConfettiRef, particleCount: number) => {
-  api.fire({
-    ...WIN_BURST,
-    particleCount,
-    angle: BOTTOM_LEFT_TO_CENTER,
-    spread: 36,
-    origin: {x: 0.24, y: 0.66},
-  });
-  api.fire({
-    ...WIN_BURST,
-    particleCount,
-    angle: BOTTOM_RIGHT_TO_CENTER,
-    spread: 36,
-    origin: {x: 0.76, y: 0.66},
-  });
-};
-
-//* Basso-sinistra e basso-destra → alto centro, ritmo più lento.
+/** Fuochi leggeri sulla griglia: finiscono quando parte l'outro vittoria. */
 export const playWinConfetti = (api: ConfettiRef): (() => void) => {
   if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return () => {};
 
-  const timers: number[] = [];
-
-  fireFromBottomCorners(api, 26);
-
-  timers.push(window.setTimeout(() => fireFromBottomCorners(api, 22), 220));
-  timers.push(window.setTimeout(() => fireFromBottomCorners(api, 18), 440));
-
-  return () => {
-    for (const id of timers) window.clearTimeout(id);
+  const duration = WIN_OUTRO_DELAY_MS;
+  const animationEnd = Date.now() + duration;
+  const defaults: confetti.Options = {
+    startVelocity: 32,
+    spread: 340,
+    ticks: 56,
+    scalar: 1.05,
+    colors: WIN_COLORS,
+    disableForReducedMotion: true,
   };
+
+  const shoot = () => {
+    const timeLeft = animationEnd - Date.now();
+
+    if (timeLeft <= 0) return;
+
+    const t = timeLeft / duration;
+    const particleCount = Math.max(
+      FIREWORKS_PARTICLE_MIN,
+      Math.round(FIREWORKS_PARTICLE_CAP * (0.55 + 0.45 * t)),
+    );
+
+    api.fire({
+      ...defaults,
+      particleCount,
+      origin: {x: randomInRange(0.12, 0.28), y: Math.random() - 0.15},
+    });
+    api.fire({
+      ...defaults,
+      particleCount,
+      origin: {x: randomInRange(0.72, 0.88), y: Math.random() - 0.15},
+    });
+  };
+
+  shoot();
+
+  const intervalId = window.setInterval(() => {
+    if (Date.now() >= animationEnd) {
+      clearInterval(intervalId);
+
+      return;
+    }
+
+    shoot();
+  }, FIREWORKS_TICK_MS);
+
+  return () => clearInterval(intervalId);
 };
