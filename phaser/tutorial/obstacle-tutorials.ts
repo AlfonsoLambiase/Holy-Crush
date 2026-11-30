@@ -14,10 +14,7 @@ export type ObstacleTipId =
   | "thorn"
   | "rock"
   | "wall"
-  | "fiend"
-  | "goals_two"
-  | "goals_three"
-  | "goals_four";
+  | "fiend";
 
 export type ObstacleTip = {
   id: ObstacleTipId;
@@ -169,42 +166,6 @@ export const OBSTACLE_TIPS: ObstacleTip[] = [
       fr: "Attention aux symboles démoniaques : ils sont imprévisibles et, si tu ne les vaincs pas, ils n'arrêtent pas de bouger !",
     },
     present: (cells) => hasAny(cells, "Z"),
-  },
-  {
-    id: "goals_two",
-    order: 90,
-    image: "tutorial_0",
-    text: {
-      it: "Qui hai due obiettivi insieme: devi completarli tutti e due prima di vincere. Tienili d'occhio!",
-      en: "You have two goals at once: complete both before you win. Keep an eye on them!",
-      es: "Aquí tienes dos objetivos a la vez: complétalos los dos antes de ganar. ¡No pierdas de vista el contador!",
-      fr: "Tu as deux objectifs à la fois : remplis-les tous les deux avant de gagner. Garde-les en tête !",
-    },
-    mission: ({goals}) => goals.length >= 2,
-  },
-  {
-    id: "goals_three",
-    order: 100,
-    image: "tutorial_0",
-    text: {
-      it: "Tre obiettivi questa volta. Sono certo che ce la farai!",
-      en: "Three goals this time. I'm sure you can do it!",
-      es: "Tres objetivos esta vez. ¡Seguro que lo logras!",
-      fr: "Trois objectifs cette fois. Je suis sûr que tu vas y arriver !",
-    },
-    mission: ({goals}) => goals.length >= 3,
-  },
-  {
-    id: "goals_four",
-    order: 110,
-    image: "tutorial_0",
-    text: {
-      it: "Quattro obiettivi, partita tosta! Completa tutto prima che finiscano le mosse. Ho fede in te!",
-      en: "Four goals — tough match! Complete everything before you run out of moves. I believe in you!",
-      es: "Cuatro objetivos, ¡partida dura! Complétalo todo antes de quedarte sin movimientos. Confío en ti.",
-      fr: "Quatre objectifs, partie corsée ! Tout finir avant de manquer de coups. J'ai confiance en toi !",
-    },
-    mission: ({goals}) => goals.length >= 4,
   },
 ];
 

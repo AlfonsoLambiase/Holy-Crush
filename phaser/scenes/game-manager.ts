@@ -61,6 +61,11 @@ import {
   swapCells,
 } from "../shared/match3";
 import {
+  COVER_SCALE_PULSE_KEYS,
+  obstacleAuraSpecForArtKey,
+  type ObstacleAuraSpec,
+} from "../shared/obstacle-aura.const";
+import {
   applyWave,
   blocksColumn,
   columnSegments,
@@ -156,9 +161,12 @@ type UltraVortexFxMetrics = {
 const THORN_PULSE_MS = 220;
 const THORN_PULSE_SCALE = 1.14;
 const THORN_SPLIT_MS = 340;
+const COVER_OBSTACLE_PULSE_MS = 1800;
+const COVER_OBSTACLE_PULSE_SCALE = 1.04;
 const FIEND_AURA_TINT = 0xbb55ff;
 const FIEND_AURA_PULSE_MS = 880;
 const FIEND_AURA_ALPHA_PEAK = 0.68;
+const FIEND_AURA_SCALE_PULSE = 1.05;
 const SPECIAL_AURA_TINT = 0xffd24a;
 const SPECIAL_AURA_PULSE_MS = 880;
 const SPECIAL_AURA_ALPHA_PEAK = 0.62;
@@ -195,7 +203,8 @@ export class GameManager extends Phaser.Scene {
   private obstacles: (ObstacleCell | null)[][] = [];
   private covers: (Phaser.GameObjects.Image | null)[][] = [];
   private terrains: (Phaser.GameObjects.Image | null)[][] = [];
-  private fiendGlows: (Phaser.GameObjects.Image | null)[][] = [];
+  private coverAuras: (Phaser.GameObjects.Image | null)[][] = [];
+  private terrainAuras: (Phaser.GameObjects.Image | null)[][] = [];
   private specialGlows: (Phaser.GameObjects.Image | null)[][] = [];
   private pieces: (Phaser.GameObjects.Image | null)[][] = [];
   private board: number[][] = [];
@@ -627,7 +636,8 @@ export class GameManager extends Phaser.Scene {
     this.pieces = [];
     this.covers = [];
     this.terrains = [];
-    this.fiendGlows = [];
+    this.coverAuras = [];
+    this.terrainAuras = [];
     this.specialGlows = [];
 
     for (let row = 0; row < this.gridRows; row++) {
@@ -635,13 +645,15 @@ export class GameManager extends Phaser.Scene {
       const rowPieces: (Phaser.GameObjects.Image | null)[] = [];
       const rowCovers: (Phaser.GameObjects.Image | null)[] = [];
       const rowTerrains: (Phaser.GameObjects.Image | null)[] = [];
-      const rowGlows: (Phaser.GameObjects.Image | null)[] = [];
+      const rowCoverAuras: (Phaser.GameObjects.Image | null)[] = [];
+      const rowTerrainAuras: (Phaser.GameObjects.Image | null)[] = [];
       const rowSpecialGlows: (Phaser.GameObjects.Image | null)[] = [];
 
       for (let col = 0; col < this.gridCols; col++) {
         rowCovers.push(null);
         rowTerrains.push(null);
-        rowGlows.push(null);
+        rowCoverAuras.push(null);
+        rowTerrainAuras.push(null);
         rowSpecialGlows.push(null);
 
         if (!this.isOpen(row, col)) {
@@ -669,7 +681,8 @@ export class GameManager extends Phaser.Scene {
       this.pieces.push(rowPieces);
       this.covers.push(rowCovers);
       this.terrains.push(rowTerrains);
-      this.fiendGlows.push(rowGlows);
+      this.coverAuras.push(rowCoverAuras);
+      this.terrainAuras.push(rowTerrainAuras);
       this.specialGlows.push(rowSpecialGlows);
     }
 
@@ -2820,64 +2833,264 @@ export class GameManager extends Phaser.Scene {
     await Promise.all(moves);
     this.#syncSpecialGlow(from.r, from.c);
     this.#syncSpecialGlow(to.r, to.c);
-    this.#syncFiendGlow(from.r, from.c, this.obstacles[from.r]?.[from.c] ?? null);
-    this.#syncFiendGlow(to.r, to.c, this.obstacles[to.r]?.[to.c] ?? null);
+    this.#syncCoverAura(from.r, from.c, this.obstacles[from.r]?.[from.c] ?? null);
+    this.#syncCoverAura(to.r, to.c, this.obstacles[to.r]?.[to.c] ?? null);
     this.stackSprites();
   }
 
-  #syncFiendGlow(row: number, col: number, cell: ObstacleCell | null): void {
-    const layer = this.fiendGlows;
-    let aura = layer[row]?.[col] ?? null;
-    const show = isFiend(cell);
-    const artKey = show ? coverKey(cell) : null;
+  #clearObstacleAura(
+    row: number,
+    col: number,
+    layer: (Phaser.GameObjects.Image | null)[][],
+  ): void {
+    const aura = layer[row]?.[col] ?? null;
 
-    if (!show || !artKey) {
-      if (aura?.active) {
-        this.tweens.killTweensOf(aura);
-        aura.destroy();
-      }
-
+    if (!aura?.active) {
       if (layer[row]) layer[row][col] = null;
 
       return;
     }
 
+    this.tweens.killTweensOf(aura);
+    aura.destroy();
+
+    if (layer[row]) layer[row][col] = null;
+  }
+
+  #restartObstacleAuraPulse(aura: Phaser.GameObjects.Image, spec: ObstacleAuraSpec): void {
+    this.tweens.killTweensOf(aura);
+
+    if (!isEffectsEnabled()) {
+      aura.setAlpha(spec.alphaPeak * 0.55);
+
+      return;
+    }
+
+    aura.setAlpha(spec.alphaLo);
+
+    this.tweens.add({
+      targets: aura,
+      alpha: spec.alphaPeak,
+      duration: spec.pulseMs / 2,
+      yoyo: true,
+      repeat: -1,
+      ease: "Sine.easeInOut",
+    });
+  }
+
+  #ensureObstacleAuraPulse(aura: Phaser.GameObjects.Image, spec: ObstacleAuraSpec, force = false): void {
+    if (!aura.active) return;
+
+    if (!force && this.tweens.getTweensOf(aura).length > 0) return;
+
+    this.#restartObstacleAuraPulse(aura, spec);
+  }
+
+  #applyObstacleAuraShell(
+    aura: Phaser.GameObjects.Image,
+    artKey: string,
+    spec: ObstacleAuraSpec,
+    paint: (image: Phaser.GameObjects.Image) => void,
+  ): void {
+    paint(aura);
+    aura.clearTint();
+    aura.setTint(spec.tint);
+  }
+
+  #syncObstacleAuraLayer(
+    row: number,
+    col: number,
+    artKey: string | null,
+    layer: (Phaser.GameObjects.Image | null)[][],
+    paint: (image: Phaser.GameObjects.Image) => void,
+  ): void {
+    const spec = obstacleAuraSpecForArtKey(artKey);
+
+    if (!spec || !artKey) {
+      this.#clearObstacleAura(row, col, layer);
+
+      return;
+    }
+
+    let aura = layer[row]?.[col] ?? null;
     const {x, y} = this.cellPos({r: row, c: col});
+    const needsRespawn = aura?.active && aura.texture.key !== artKey;
+
+    if (needsRespawn) {
+      this.#clearObstacleAura(row, col, layer);
+      aura = null;
+    }
 
     if (!aura?.active) {
       aura = this.add.image(x, y, artKey).setOrigin(0.5);
-      this.paintObstacle(aura, artKey);
-      aura.setBlendMode(Phaser.BlendModes.ADD);
-      aura.setTint(FIEND_AURA_TINT);
-      aura.setAlpha(0);
       this.mainContainer.add(aura);
 
       if (layer[row]) layer[row][col] = aura;
-
-      const baseScale = aura.scaleX;
-
-      if (isEffectsEnabled()) {
-        this.tweens.add({
-          targets: aura,
-          alpha: {from: 0, to: FIEND_AURA_ALPHA_PEAK},
-          scaleX: baseScale * 1.05,
-          scaleY: baseScale * 1.05,
-          duration: FIEND_AURA_PULSE_MS / 2,
-          yoyo: true,
-          repeat: -1,
-          ease: "Sine.easeInOut",
-        });
-      } else {
-        aura.setAlpha(FIEND_AURA_ALPHA_PEAK * 0.55);
-      }
-    } else {
-      if (aura.texture.key !== artKey) {
-        this.paintObstacle(aura, artKey);
-        aura.setTint(FIEND_AURA_TINT);
-      }
-
-      aura.setPosition(x, y).setVisible(true);
     }
+
+    aura.setBlendMode(spec.blendMode ?? Phaser.BlendModes.NORMAL);
+
+    this.#applyObstacleAuraShell(aura, artKey, spec, paint);
+    aura.setPosition(x, y).setVisible(true);
+    this.#ensureObstacleAuraPulse(aura, spec, needsRespawn);
+  }
+
+  #restartFiendAuraPulse(aura: Phaser.GameObjects.Image): void {
+    this.tweens.killTweensOf(aura);
+
+    if (!isEffectsEnabled()) {
+      aura.setAlpha(FIEND_AURA_ALPHA_PEAK * 0.55);
+
+      return;
+    }
+
+    const baseScale = aura.scaleX;
+    const alphaLo = FIEND_AURA_ALPHA_PEAK * 0.36;
+
+    aura.setAlpha(alphaLo);
+
+    this.tweens.add({
+      targets: aura,
+      alpha: FIEND_AURA_ALPHA_PEAK,
+      scaleX: baseScale * FIEND_AURA_SCALE_PULSE,
+      scaleY: baseScale * FIEND_AURA_SCALE_PULSE,
+      duration: FIEND_AURA_PULSE_MS / 2,
+      yoyo: true,
+      repeat: -1,
+      ease: "Sine.easeInOut",
+    });
+  }
+
+  #syncFiendCoverAura(row: number, col: number, cell: ObstacleCell | null): void {
+    const layer = this.coverAuras;
+
+    if (!isFiend(cell)) {
+      this.#clearObstacleAura(row, col, layer);
+
+      return;
+    }
+
+    const artKey = coverKey(cell);
+
+    if (!artKey) {
+      this.#clearObstacleAura(row, col, layer);
+
+      return;
+    }
+
+    let aura = layer[row]?.[col] ?? null;
+    const {x, y} = this.cellPos({r: row, c: col});
+    const needsRespawn = aura?.active && aura.texture.key !== artKey;
+
+    if (needsRespawn) {
+      this.#clearObstacleAura(row, col, layer);
+      aura = null;
+    }
+
+    if (!aura?.active) {
+      aura = this.add.image(x, y, artKey).setOrigin(0.5);
+      aura.setBlendMode(Phaser.BlendModes.ADD);
+      this.mainContainer.add(aura);
+
+      if (layer[row]) layer[row][col] = aura;
+    }
+
+    this.paintObstacle(aura, artKey);
+    aura.setTint(FIEND_AURA_TINT);
+    aura.setPosition(x, y).setVisible(true);
+
+    if (needsRespawn || this.tweens.getTweensOf(aura).length === 0) {
+      this.#restartFiendAuraPulse(aura);
+    }
+  }
+
+  #stopCoverScalePulse(row: number, col: number): void {
+    const image = this.covers[row]?.[col];
+
+    if (!image?.active) return;
+
+    this.tweens.killTweensOf(image);
+
+    const baseX = image.getData("coverPulseBaseX") as number | undefined;
+    const baseY = image.getData("coverPulseBaseY") as number | undefined;
+
+    if (baseX !== undefined) image.setScale(baseX, baseY ?? baseX);
+
+    image.setData("coverPulseRunning", false);
+  }
+
+  #ensureCoverScalePulse(row: number, col: number): void {
+    const image = this.covers[row]?.[col];
+    const artKey = coverKey(this.obstacles[row]?.[col] ?? null);
+
+    if (!image?.active || !artKey || !COVER_SCALE_PULSE_KEYS.has(artKey)) return;
+
+    const baseX = image.scaleX;
+    const baseY = image.scaleY;
+
+    image.setData("coverPulseBaseX", baseX);
+    image.setData("coverPulseBaseY", baseY);
+
+    if (!isEffectsEnabled()) return;
+
+    if (image.getData("coverPulseRunning") && this.tweens.getTweensOf(image).length > 0) return;
+
+    this.tweens.killTweensOf(image);
+    image.setScale(baseX, baseY);
+    image.setData("coverPulseRunning", true);
+
+    this.tweens.add({
+      targets: image,
+      scaleX: baseX * COVER_OBSTACLE_PULSE_SCALE,
+      scaleY: baseY * COVER_OBSTACLE_PULSE_SCALE,
+      duration: COVER_OBSTACLE_PULSE_MS / 2,
+      yoyo: true,
+      repeat: -1,
+      ease: "Sine.easeInOut",
+    });
+  }
+
+  #syncCoverAura(row: number, col: number, cell: ObstacleCell | null): void {
+    const artKey = coverKey(cell);
+
+    if (!artKey || artKey === "V") {
+      this.#clearObstacleAura(row, col, this.coverAuras);
+      this.#stopCoverScalePulse(row, col);
+
+      return;
+    }
+
+    if (isFiend(cell)) {
+      this.#stopCoverScalePulse(row, col);
+      this.#syncFiendCoverAura(row, col, cell);
+
+      return;
+    }
+
+    if (COVER_SCALE_PULSE_KEYS.has(artKey)) {
+      this.#clearObstacleAura(row, col, this.coverAuras);
+      this.#ensureCoverScalePulse(row, col);
+
+      return;
+    }
+
+    this.#stopCoverScalePulse(row, col);
+
+    if (!obstacleAuraSpecForArtKey(artKey)) {
+      this.#clearObstacleAura(row, col, this.coverAuras);
+
+      return;
+    }
+
+    this.#syncObstacleAuraLayer(row, col, artKey, this.coverAuras, (image) => {
+      this.paintObstacleAuraShell(image, artKey);
+    });
+  }
+
+  #syncTerrainAura(row: number, col: number, cell: ObstacleCell | null): void {
+    this.#syncObstacleAuraLayer(row, col, terrainKey(cell), this.terrainAuras, (image) => {
+      this.paintTerrainAuraShell(image, cell);
+    });
   }
 
   private async growThorn(): Promise<void> {
@@ -2997,7 +3210,8 @@ export class GameManager extends Phaser.Scene {
 
         this.syncLayer(row, col, coverKey(cell), this.covers);
         this.syncTerrainLayer(row, col, cell);
-        this.#syncFiendGlow(row, col, cell);
+        this.#syncCoverAura(row, col, cell);
+        this.#syncTerrainAura(row, col, cell);
       }
     }
 
@@ -3018,6 +3232,7 @@ export class GameManager extends Phaser.Scene {
 
     if (!current?.active) {
       layer[row][col] = this.spawnTerrainArt(row, col, cell);
+      this.#syncTerrainAura(row, col, cell);
 
       return;
     }
@@ -3026,6 +3241,7 @@ export class GameManager extends Phaser.Scene {
     const pos = this.cellPos({r: row, c: col});
 
     current.setPosition(pos.x, pos.y);
+    this.#syncTerrainAura(row, col, cell);
   }
 
   private syncLayer(
@@ -3045,6 +3261,9 @@ export class GameManager extends Phaser.Scene {
 
     if (!current?.active) {
       layer[row][col] = this.spawnArt(row, col, nextKey);
+      if (layer === this.covers) {
+        this.#syncCoverAura(row, col, this.obstacles[row]?.[col] ?? null);
+      }
 
       return;
     }
@@ -3053,6 +3272,10 @@ export class GameManager extends Phaser.Scene {
     const pos = this.cellPos({r: row, c: col});
 
     current.setPosition(pos.x, pos.y);
+
+    if (layer === this.covers) {
+      this.#syncCoverAura(row, col, this.obstacles[row]?.[col] ?? null);
+    }
   }
 
   private spawnArt(row: number, col: number, key: string): Phaser.GameObjects.Image {
@@ -3089,6 +3312,26 @@ export class GameManager extends Phaser.Scene {
     image.setAlpha(key === "I" || key === "J" ? ICE_ALPHA : 1);
   }
 
+  /** Shell dell’alone: alpha piena, il pulse regola solo l’opacità dell’aura. */
+  private paintObstacleAuraShell(image: Phaser.GameObjects.Image, key: string): void {
+    image.setTexture(key).setAngle(0).setVisible(true).clearTint();
+
+    if (FULL_CELL_ART.has(key)) image.setDisplaySize(this.cellW, this.cellH);
+    else image.setScale(this.fitScale(image));
+
+    image.setAlpha(1);
+  }
+
+  private paintTerrainAuraShell(image: Phaser.GameObjects.Image, cell: ObstacleCell | null): void {
+    const key = terrainKey(cell);
+
+    if (!key) return;
+
+    image.setTexture(key).setAngle(0).setVisible(true).clearTint();
+    image.setDisplaySize(this.cellW, this.cellH);
+    image.setAlpha(1);
+  }
+
   private paintTerrain(image: Phaser.GameObjects.Image, cell: ObstacleCell | null): void {
     const key = terrainKey(cell);
 
@@ -3119,6 +3362,12 @@ export class GameManager extends Phaser.Scene {
 
     raise(this.terrains);
 
+    for (const row of this.terrainAuras) {
+      for (const aura of row) {
+        if (aura?.active) this.mainContainer.bringToTop(aura);
+      }
+    }
+
     for (const row of this.specialGlows) {
       for (const aura of row) {
         if (aura?.active) this.mainContainer.bringToTop(aura);
@@ -3126,9 +3375,10 @@ export class GameManager extends Phaser.Scene {
     }
 
     raise(this.pieces);
+
     raise(this.covers);
 
-    for (const row of this.fiendGlows) {
+    for (const row of this.coverAuras) {
       for (const aura of row) {
         if (aura?.active) this.mainContainer.bringToTop(aura);
       }
