@@ -117,14 +117,67 @@ const baseMoves = (rows: number, obstacles: number, hasObstacleGoals: boolean): 
   return clamp(16 + rows + obstacles * 2, 18, 42);
 };
 
+const STAGE_01_COLLECT_LEVEL_MIN = 2;
+const STAGE_01_COLLECT_LEVEL_MAX = 20;
+const STAGE_01_TWO_GOALS_COLLECT_BOOST = 1.12;
+
+/** Stage 1 (dal liv. 2): pezzi da raccogliere per mossa, sale fino alla fine dello stage. */
+const stage01CollectPerMove = (localLevel: number): number => {
+  const level = clamp(
+    localLevel,
+    STAGE_01_COLLECT_LEVEL_MIN,
+    STAGE_01_COLLECT_LEVEL_MAX,
+  );
+  const span = STAGE_01_COLLECT_LEVEL_MAX - STAGE_01_COLLECT_LEVEL_MIN;
+  const t = span > 0 ? (level - STAGE_01_COLLECT_LEVEL_MIN) / span : 0;
+
+  return 1.42 + t * (1.98 - 1.42);
+};
+
+const stage01CollectCap = (localLevel: number): number => {
+  if (localLevel < 8) return 28;
+  if (localLevel < 15) return 30;
+
+  return 32;
+};
+
+const stage01CollectFloor = (localLevel: number): number => {
+  if (localLevel < 4) return 12;
+  if (localLevel < 12) return 14;
+
+  return 16;
+};
+
 const scaleCollectTarget = (
   open: number,
   progression: MissionProgression,
   goalCount: number,
+  moves: number,
 ): number => {
   const base = clamp(Math.round(open * 0.45), 8, 16);
 
-  if (progression.stageIndex === 0) return base;
+  if (progression.stageIndex === 0) {
+    if (progression.localLevel <= 1) return base;
+
+    let perMove = stage01CollectPerMove(progression.localLevel);
+
+    if (
+      progression.localLevel >= STAGE_01_TWO_GOALS_FROM_LOCAL_LEVEL &&
+      goalCount >= 2
+    ) {
+      perMove *= STAGE_01_TWO_GOALS_COLLECT_BOOST;
+    }
+
+    const floor = stage01CollectFloor(progression.localLevel);
+    const cap = stage01CollectCap(progression.localLevel);
+    let target = Math.round(moves * perMove);
+
+    if (open > 0) {
+      target = Math.min(target, clamp(Math.round(open * 1.9), floor, cap));
+    }
+
+    return clamp(target, floor, cap);
+  }
 
   const progress = levelProgress(progression);
   const stageBoost = Math.max(0, progression.stageIndex - 1);
@@ -274,7 +327,9 @@ export function missionForGrid(
 
   moves = scaleMoves(moves, progression, goals.length);
 
-  const collect = hasCollect ? scaleCollectTarget(open, progression, goals.length) : 0;
+  const collect = hasCollect
+    ? scaleCollectTarget(open, progression, goals.length, moves)
+    : 0;
 
   moves += bonusMovesForComplexity(cells, progression, goals, collect);
   moves = Math.max(moves, minimumMovesForHeavyCollect(progression, collect));

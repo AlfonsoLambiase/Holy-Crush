@@ -134,6 +134,10 @@ export class UIManager {
     this.setMoves(moves, false);
   }
 
+  setMovesVisible(visible: boolean): void {
+    this.movesText.setVisible(visible);
+  }
+
   setMoves(moves: number, pulse = true): void {
     const value = Math.max(0, moves);
 

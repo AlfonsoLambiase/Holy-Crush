@@ -220,6 +220,9 @@ export class GameManager extends Phaser.Scene {
   #collectLeft = 0;
   #moveAdUsed = false;
 
+  /** Mosse mostrate dopo "Tocca a te!" sul primo livello (tutorial). */
+  static readonly FIRST_LEVEL_TUTORIAL_MOVES = 20;
+
   constructor() {
     super({key: assetConf.scene.gameManager});
   }
@@ -260,6 +263,9 @@ export class GameManager extends Phaser.Scene {
     );
     this.#itemsBar.create();
     this.presentMission();
+
+    if (tutorial) this.gameScene.uiManager.setMovesVisible(false);
+
     this.layoutGrid();
 
     this.time.delayedCall(50, () => {
@@ -333,7 +339,12 @@ export class GameManager extends Phaser.Scene {
 
         this.#itemsBar?.showcase(on);
       },
-      yourTurn: () => screen.yourTurn(),
+      yourTurn: async () => {
+        await screen.yourTurn();
+        this.#moves = GameManager.FIRST_LEVEL_TUTORIAL_MOVES;
+        this.gameScene.uiManager.setMovesVisible(true);
+        this.gameScene.uiManager.setMoves(this.#moves, false);
+      },
     });
 
     if (!this.scene.isActive()) return;
@@ -458,8 +469,11 @@ export class GameManager extends Phaser.Scene {
     });
 
     this.#goals = mission.goals;
-    //* Test: 2 mosse sul primo livello. Togli quando hai finito di provare.
-    this.#moves = this.#isFirstLevel() ? 2 : mission.moves;
+
+    if (!(this.#isFirstLevel() && this.#moves === GameManager.FIRST_LEVEL_TUTORIAL_MOVES)) {
+      this.#moves = mission.moves;
+    }
+
     this.#collectLeft = mission.collect;
     this.#moveAdUsed = false;
   }

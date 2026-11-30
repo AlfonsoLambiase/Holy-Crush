@@ -14,10 +14,14 @@ type ConfettiProps = React.ComponentPropsWithoutRef<"canvas"> & {
 const WIN_COLORS = ["#f6c945", "#ffffff", "#9fd4f5"];
 const WIN_BURST = {
   colors: WIN_COLORS,
-  ticks: 80,
-  gravity: 1.2,
-  startVelocity: 36,
+  ticks: 130,
+  gravity: 1.05,
+  startVelocity: 34,
 };
+
+//* Dal basso verso l’alto centro (sinistra → destra-su, destra → sinistra-su).
+const BOTTOM_LEFT_TO_CENTER = 52;
+const BOTTOM_RIGHT_TO_CENTER = 128;
 
 export const Confetti = forwardRef<ConfettiRef, ConfettiProps>(function Confetti(
   {options, ...rest},
@@ -50,38 +54,33 @@ export const Confetti = forwardRef<ConfettiRef, ConfettiProps>(function Confetti
   return <canvas ref={canvasRef} {...rest} />;
 });
 
-//* Tre scoppi brevi: centro, lati, centro.
+const fireFromBottomCorners = (api: ConfettiRef, particleCount: number) => {
+  api.fire({
+    ...WIN_BURST,
+    particleCount,
+    angle: BOTTOM_LEFT_TO_CENTER,
+    spread: 36,
+    origin: {x: 0.24, y: 0.66},
+  });
+  api.fire({
+    ...WIN_BURST,
+    particleCount,
+    angle: BOTTOM_RIGHT_TO_CENTER,
+    spread: 36,
+    origin: {x: 0.76, y: 0.66},
+  });
+};
+
+//* Basso-sinistra e basso-destra → alto centro, ritmo più lento.
 export const playWinConfetti = (api: ConfettiRef): (() => void) => {
   if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return () => {};
 
   const timers: number[] = [];
 
-  api.fire({...WIN_BURST, particleCount: 50, spread: 68, origin: {y: 0.55}});
+  fireFromBottomCorners(api, 26);
 
-  timers.push(
-    window.setTimeout(() => {
-      api.fire({
-        ...WIN_BURST,
-        particleCount: 24,
-        angle: 60,
-        spread: 50,
-        origin: {x: 0.15, y: 0.65},
-      });
-      api.fire({
-        ...WIN_BURST,
-        particleCount: 24,
-        angle: 120,
-        spread: 50,
-        origin: {x: 0.85, y: 0.65},
-      });
-    }, 160),
-  );
-
-  timers.push(
-    window.setTimeout(() => {
-      api.fire({...WIN_BURST, particleCount: 36, spread: 80, origin: {y: 0.45}});
-    }, 320),
-  );
+  timers.push(window.setTimeout(() => fireFromBottomCorners(api, 22), 220));
+  timers.push(window.setTimeout(() => fireFromBottomCorners(api, 18), 440));
 
   return () => {
     for (const id of timers) window.clearTimeout(id);
