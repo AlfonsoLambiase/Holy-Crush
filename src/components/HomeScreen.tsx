@@ -60,6 +60,7 @@ import {playStageTrack, playTrack, stopTrack} from "@/settings/soundtrack";
 import {HomeImageButton} from "./HomeImageButton";
 import {HomeDriftingClouds} from "./HomeDriftingClouds";
 import {HomeLightFall} from "./HomeLightFall";
+import {CreditsPanel} from "./CreditsPanel";
 import {SharePanel} from "./SharePanel";
 import {WoodPanel} from "./WoodPanel";
 import type {BootStartScene} from "@game/scenes/boot";
@@ -246,7 +247,13 @@ function SettingsAppVersion({t}: {t: (key: string) => string}) {
   );
 }
 
-function SettingsPrivacyRows({t}: {t: (key: string) => string}) {
+function SettingsPrivacyRows({
+  t,
+  onOpenCredits,
+}: {
+  t: (key: string) => string;
+  onOpenCredits: () => void;
+}) {
   useSyncExternalStore(
     (onStoreChange) => subscribeConsentUi(onStoreChange),
     getConsentStateVersion,
@@ -321,7 +328,10 @@ function SettingsPrivacyRows({t}: {t: (key: string) => string}) {
           className={SETTINGS_LINK_BTN_CLASS}
           disabled={busyKey !== null}
           type="button"
-          onClick={() => playNoTouch()}
+          onClick={() => {
+            playClick();
+            onOpenCredits();
+          }}
         >
           {t("settingsCredits")}
         </button>
@@ -707,6 +717,7 @@ export function HomeScreen() {
   const testStartMode = testStartModeDraft ?? storedTestStartMode;
   const [pressedPanel, setPressedPanel] = useState<MenuButtonKey | null>(null);
   const [openPanel, setOpenPanel] = useState<MenuPanel | null>(null);
+  const [creditsOpen, setCreditsOpen] = useState(false);
   const [accessSignOutConfirm, setAccessSignOutConfirm] = useState(false);
   const [isMusicOn, setIsMusicOn] = useState(isMusicEnabled);
   const [isEffectsOn, setIsEffectsOn] = useState(isEffectsEnabled);
@@ -1080,7 +1091,10 @@ export function HomeScreen() {
           panelDimClassName={
             accessSignOutConfirm && openPanel === "access" ? "brightness-[0.38]" : undefined
           }
-          onClose={() => setOpenPanel(null)}
+          onClose={() => {
+            setCreditsOpen(false);
+            setOpenPanel(null);
+          }}
         >
           {openPanel === "settings" ? (
             <>
@@ -1151,7 +1165,7 @@ export function HomeScreen() {
                 />
               </div>
 
-              <SettingsPrivacyRows t={t} />
+              <SettingsPrivacyRows t={t} onOpenCredits={() => setCreditsOpen(true)} />
               <SettingsAppVersion t={t} />
             </>
           ) : openPanel === "share" ? (
@@ -1161,6 +1175,8 @@ export function HomeScreen() {
           )}
         </WoodPanel>
       )}
+
+      {creditsOpen ? <CreditsPanel onClose={() => setCreditsOpen(false)} /> : null}
 
       </div>
       )}

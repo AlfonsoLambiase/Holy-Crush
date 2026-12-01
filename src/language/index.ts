@@ -2,6 +2,7 @@ import {LANGUAGES, TEXTS, type Language} from "./texts";
 
 export {LANGUAGES, TEXTS, type Language, type TextEntry} from "./texts";
 export {oldTestamentOpeningKey, openingTextKey} from "./opening_text";
+export {CREDITS_PAGE_TITLE, CREDITS_SECTIONS, pickCreditsLocale} from "./credits-content";
 
 export const LANGUAGE_LABELS: Record<Language, string> = {
   it: "Italiano",
