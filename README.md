@@ -80,6 +80,16 @@ I file degli stage partono da 0 (`op_0` è l'Opening 1).
 
 Configurazione in `src/settings/rewarded-interstitials.ts`. Due posizionamenti, formato rewarded interstitial: vita extra per l'energia (negozio e mappa stage) e oggetti bonus per le armi (negozio e barra in partita). Le mosse finite non usano questi annunci. Gli ID di produzione restano spenti con `USE_PRODUCTION_REWARDED_INTERSTITIALS`. Finché è `false` si usa solo il demo ufficiale Google per Android. Su Android il premio è considerato valido solo quando si risolve la Promise di `showRewardInterstitialAd` (conferma nativa al premio) oppure quando chiude senza premio (`Dismissed` vince la race). Sul web il tap assegna ancora il premio senza chiamate native.
 
+### AdMob iOS (TestFlight / App Store)
+
+Il plugin `@capacitor-community/admob` è linkato anche su iOS (`CapApp-SPM/Package.swift`). Senza **`GADApplicationIdentifier`** in `ios/App/App/Info.plist` l’app crasha all’avvio con `GADInvalidInitializationException`.
+
+- App ID centralizzati in `src/settings/admob-app-ids.ts` (Android già in `AndroidManifest.xml`).
+- In **Info.plist** devono combaciare con `ADMOB_IOS_APP_ID` (oggi ID demo Google per evitare il crash; sostituire con l’App ID iOS da [AdMob](https://admob.google.com) → app iOS `com.orbitagames.holycrush`, **non** riusare l’ID Android).
+- Aggiungi anche gli [SKAdNetwork](https://developers.google.com/admob/ios/quick-start#update_your_infoplist) completi prima della release con annunci reali.
+
+Il flusso UMP / rewarded in JS oggi è attivo solo su **Android** (`admob-consent.ts`).
+
 ### UMP e AdMob (implementato in codice)
 
 - Messaggi pubblicati in AdMob (configurazione lato console): **Holy Crush Android GDPR v1** (area europea) e **Holy Crush Android USA Privacy v1** (stati USA regolamentati).

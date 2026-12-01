@@ -9,8 +9,7 @@ import {
 } from "@/settings/admob-consent";
 import type {ShopAdId} from "@/settings/shop-ads";
 
-/** App ID AdMob Android. È nel manifest, non è un ad unit. */
-export const ADMOB_ANDROID_APP_ID = "ca-app-pub-3272330038248533~6499218838";
+export {ADMOB_ANDROID_APP_ID} from "@/settings/admob-app-ids";
 
 /**
  * Demo ufficiale Google per il rewarded interstitial su Android.
