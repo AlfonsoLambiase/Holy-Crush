@@ -62,5 +62,9 @@ export const PANEL_SECTION_TITLE_CLASS =
 export const PANEL_STATUS_CLASS =
   "text-center font-display text-[clamp(0.95rem,3.2vw,1.15rem)] font-bold leading-snug text-[#f7f0dc]";
 
+/** Feedback tap come PNG home / carte testamento. */
+export const PANEL_BTN_PRESS_CLASS =
+  "touch-manipulation transition-transform duration-100 ease-out active:translate-y-1 active:scale-[0.97]";
+
 export const SETTINGS_LINK_BTN_CLASS =
   "mt-2 w-full max-w-sm shrink-0 rounded-lg border border-[#a67c22] bg-[#3d2614] px-3 py-2.5 font-display text-[clamp(0.85rem,3vw,1rem)] font-bold text-[#fff8dc] shadow-[0_0_8px_rgba(255,214,120,0.25)] transition-opacity disabled:opacity-50";

@@ -3,6 +3,7 @@
 import Image from "next/image";
 import {App} from "@capacitor/app";
 import {Capacitor} from "@capacitor/core";
+import {useRouter} from "next/navigation";
 import {useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore} from "react";
 import {createPortal} from "react-dom";
 
@@ -60,7 +61,6 @@ import {playStageTrack, playTrack, stopTrack} from "@/settings/soundtrack";
 import {HomeImageButton} from "./HomeImageButton";
 import {HomeDriftingClouds} from "./HomeDriftingClouds";
 import {HomeLightFall} from "./HomeLightFall";
-import {CreditsPanel} from "./CreditsPanel";
 import {SharePanel} from "./SharePanel";
 import {WoodPanel} from "./WoodPanel";
 import type {BootStartScene} from "@game/scenes/boot";
@@ -717,8 +717,8 @@ export function HomeScreen() {
   const testStartMode = testStartModeDraft ?? storedTestStartMode;
   const [pressedPanel, setPressedPanel] = useState<MenuButtonKey | null>(null);
   const [openPanel, setOpenPanel] = useState<MenuPanel | null>(null);
-  const [creditsOpen, setCreditsOpen] = useState(false);
   const [accessSignOutConfirm, setAccessSignOutConfirm] = useState(false);
+  const router = useRouter();
   const [isMusicOn, setIsMusicOn] = useState(isMusicEnabled);
   const [isEffectsOn, setIsEffectsOn] = useState(isEffectsEnabled);
   const remoteRevision = useSyncExternalStore(subscribeRemoteSave, getRemoteSaveRevision, () => 0);
@@ -1092,7 +1092,6 @@ export function HomeScreen() {
             accessSignOutConfirm && openPanel === "access" ? "brightness-[0.38]" : undefined
           }
           onClose={() => {
-            setCreditsOpen(false);
             setOpenPanel(null);
           }}
         >
@@ -1165,7 +1164,13 @@ export function HomeScreen() {
                 />
               </div>
 
-              <SettingsPrivacyRows t={t} onOpenCredits={() => setCreditsOpen(true)} />
+              <SettingsPrivacyRows
+                t={t}
+                onOpenCredits={() => {
+                  setOpenPanel(null);
+                  router.push("/credits");
+                }}
+              />
               <SettingsAppVersion t={t} />
             </>
           ) : openPanel === "share" ? (
@@ -1175,8 +1180,6 @@ export function HomeScreen() {
           )}
         </WoodPanel>
       )}
-
-      {creditsOpen ? <CreditsPanel onClose={() => setCreditsOpen(false)} /> : null}
 
       </div>
       )}

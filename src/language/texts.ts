@@ -543,6 +543,13 @@ const UI_TEXTS: TextEntry[] = [
     fr: "Crédits",
   },
   {
+    key: "creditsBackHome",
+    it: "Torna alla home",
+    en: "Back to home",
+    es: "Volver al inicio",
+    fr: "Retour à l'accueil",
+  },
+  {
     key: "settingsRequestAccountDeletion",
     it: "Elimina account",
     en: "Delete account",
