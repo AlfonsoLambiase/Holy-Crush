@@ -10,6 +10,9 @@ export type ObstacleAuraSpec = {
 
 export const COVER_SCALE_PULSE_KEYS = new Set(["B", "C", "D", "J", "L", "R", "X"]);
 
+/** Casse obiettivo: pulse zoom più marcato (B/C/D in game-manager). */
+export const COVER_CHEST_PULSE_KEYS = new Set(["B", "C", "D"]);
+
 const PULSE_MS = 1320;
 const ALPHA_PEAK = 0.055;
 const ALPHA_LO = 0.022;

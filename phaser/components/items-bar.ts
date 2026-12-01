@@ -488,6 +488,7 @@ export class ItemsBar {
       body: t(bodyKey, language),
       adId: id,
       scale: popupPlateScale(this.scene, assetConf.image.popupExitGame),
+      hideAdLabel: true,
       onClose: () => {
         this.#popup = null;
       },

@@ -61,6 +61,7 @@ import {
   swapCells,
 } from "../shared/match3";
 import {
+  COVER_CHEST_PULSE_KEYS,
   COVER_SCALE_PULSE_KEYS,
   obstacleAuraSpecForArtKey,
   type ObstacleAuraSpec,
@@ -163,6 +164,7 @@ const THORN_PULSE_SCALE = 1.14;
 const THORN_SPLIT_MS = 340;
 const COVER_OBSTACLE_PULSE_MS = 1800;
 const COVER_OBSTACLE_PULSE_SCALE = 1.04;
+const COVER_CHEST_PULSE_SCALE = 1.14;
 const FIEND_AURA_TINT = 0xbb55ff;
 const FIEND_AURA_PULSE_MS = 880;
 const FIEND_AURA_ALPHA_PEAK = 0.68;
@@ -3039,10 +3041,14 @@ export class GameManager extends Phaser.Scene {
     image.setScale(baseX, baseY);
     image.setData("coverPulseRunning", true);
 
+    const pulseScale = COVER_CHEST_PULSE_KEYS.has(artKey)
+      ? COVER_CHEST_PULSE_SCALE
+      : COVER_OBSTACLE_PULSE_SCALE;
+
     this.tweens.add({
       targets: image,
-      scaleX: baseX * COVER_OBSTACLE_PULSE_SCALE,
-      scaleY: baseY * COVER_OBSTACLE_PULSE_SCALE,
+      scaleX: baseX * pulseScale,
+      scaleY: baseY * pulseScale,
       duration: COVER_OBSTACLE_PULSE_MS / 2,
       yoyo: true,
       repeat: -1,
