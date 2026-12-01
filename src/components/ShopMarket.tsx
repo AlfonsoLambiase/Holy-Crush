@@ -233,7 +233,7 @@ export function ShopMarket() {
         {t("shop")}
       </GoldTitle>
 
-      <FadeScroll className="mt-[2cqi] min-h-0 flex-1">
+      <FadeScroll className="mt-[4.5cqi] min-h-0 flex-1">
         <div className="@container flex w-full min-w-0 flex-col gap-[1.6cqi] pb-[1cqi]">
           {SHOP_ITEMS.map((item) => {
             const count =
@@ -250,7 +250,7 @@ export function ShopMarket() {
             return (
               <div
                 key={item.id}
-                className="grid w-full min-w-0 items-center rounded-[3cqi] border border-[#3d2614]/50 bg-[#5c3a14]/90 text-left [grid-template-columns:15cqi_minmax(0,1fr)_13cqi_18cqi] gap-x-[1.6cqi] px-[1.8cqi] py-[1.7cqi]"
+                className="grid w-full min-w-0 items-center rounded-[3cqi] border border-[#3d2614]/50 bg-[#5c3a14]/90 text-left [grid-template-columns:15cqi_minmax(0,1fr)_13cqi_22cqi] gap-x-[1.6cqi] px-[1.8cqi] py-[2cqi]"
               >
                 <Image
                   alt=""
@@ -265,7 +265,7 @@ export function ShopMarket() {
                   <p className="font-display text-[length:min(0.95rem,3.2cqi)] font-bold uppercase leading-tight text-[#fff8dc]">
                     {t(item.titleKey)}
                   </p>
-                  <p className="mt-[0.4cqi] font-accent text-[length:min(0.72rem,2.35cqi)] leading-snug text-[#f3e6c8]">
+                  <p className="mt-[0.4cqi] font-accent text-[length:min(0.88rem,2.9cqi)] leading-snug text-[#faf4e4]">
                     {t(item.bodyKey)}
                   </p>
                 </div>
@@ -298,14 +298,14 @@ export function ShopMarket() {
                 <div className="flex min-w-0 items-center justify-center">
                   <span
                     key={pulse}
-                    className={`inline-flex max-w-full items-center gap-[0.3cqi] rounded-full border border-[#e0c36a] bg-[#fff8e6] px-[1cqi] py-[0.35cqi] font-display text-[length:min(0.8rem,2.5cqi)] font-bold leading-none text-[#c4922a] ${
+                    className={`inline-flex max-w-full items-center gap-[0.45cqi] rounded-full border border-[#e0c36a] bg-[#fff8e6] px-[1.4cqi] py-[1.1cqi] font-display text-[length:min(1.05rem,3.55cqi)] font-bold leading-none text-[#c4922a] ${
                       pulse > 0 ? "shop-count-zoom" : ""
                     }`}
                   >
                     <svg
                       aria-hidden
                       viewBox="0 0 24 24"
-                      className="h-[2.4cqi] w-[2.4cqi] fill-[#e0b44a]"
+                      className="h-[3.35cqi] w-[3.35cqi] fill-[#e0b44a]"
                     >
                       <path d="m12 2 2.7 6.5L22 9.2l-5 4.4 1.5 6.9L12 17.3 5.5 20.5 7 13.6 2 9.2l7.3-.7L12 2z" />
                     </svg>
