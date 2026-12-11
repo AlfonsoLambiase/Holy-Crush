@@ -24,7 +24,7 @@ export const REWARDED_INTERSTITIAL_FORMAT = "rewarded-interstitial" as const;
  * Unico interruttore degli ID reali.
  * Resta false finché UMP, consenso, premi e prove su dispositivo non sono chiusi.
  */
-export const USE_PRODUCTION_REWARDED_INTERSTITIALS = false;
+export const USE_PRODUCTION_REWARDED_INTERSTITIALS = true;
 
 export type RewardedInterstitialSlot = "extraLife" | "bonusItems";
 
@@ -36,11 +36,11 @@ type Placement = {
 export const REWARDED_INTERSTITIAL_PLACEMENTS = {
   extraLife: {
     slot: "extraLife",
-    productionAdUnitId: "",
+    productionAdUnitId: "ca-app-pub-3272330038248533/6830391327",
   },
   bonusItems: {
     slot: "bonusItems",
-    productionAdUnitId: "",
+    productionAdUnitId: "ca-app-pub-3272330038248533/6168046347",
   },
 } as const satisfies Record<RewardedInterstitialSlot, Placement>;
 
