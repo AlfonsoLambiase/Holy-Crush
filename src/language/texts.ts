@@ -354,6 +354,13 @@ const UI_TEXTS: TextEntry[] = [
     fr: "Continuer en tant qu'invité",
   },
   {
+    key: "loginWelcomeDontShowAgain",
+    it: "Non mostrare più",
+    en: "Don't show again",
+    es: "No volver a mostrar",
+    fr: "Ne plus afficher",
+  },
+  {
     key: "language",
     it: "Lingua",
     en: "Language",

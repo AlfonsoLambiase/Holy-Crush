@@ -1,13 +1,16 @@
 "use client";
 
-import {PANEL_ACCESS_BODY_CLASS, PANEL_BODY_TEXT_STYLE} from "@/components/home-panel-styles";
+import {
+  PANEL_ACCESS_BODY_CLASS,
+  PANEL_BODY_TEXT_STYLE,
+  PANEL_BTN_PRESS_CLASS,
+} from "@/components/home-panel-styles";
 import {useLanguage} from "@/language/LanguageProvider";
 import type {useGoogleAuth} from "@/settings/google-auth";
 
 export type GoogleAuth = ReturnType<typeof useGoogleAuth>;
 
-const GOOGLE_BUTTON_CLASS =
-  "flex min-h-11 w-full items-center justify-center gap-2 self-stretch rounded border border-[#747775] bg-white px-3 py-2 text-[clamp(0.7rem,3.4vw,0.875rem)] font-medium leading-tight text-[#1f1f1f] shadow-sm transition-opacity disabled:opacity-60";
+const GOOGLE_BUTTON_CLASS = `flex min-h-11 w-full items-center justify-center gap-2 self-stretch rounded border border-[#747775] bg-white px-3 py-2 text-[clamp(0.7rem,3.4vw,0.875rem)] font-medium leading-tight text-[#1f1f1f] shadow-sm ${PANEL_BTN_PRESS_CLASS} disabled:opacity-60`;
 
 const GOOGLE_BUTTON_FONT = {fontFamily: "Roboto, Arial, sans-serif"} as const;
 
