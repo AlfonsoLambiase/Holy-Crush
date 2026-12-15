@@ -216,7 +216,7 @@ export const showWatchAdPopup = (
 
     const slot = rewardedInterstitialSlotForShopAd(options.adId);
 
-    if (!slot || !canRequestRewardedInterstitial()) {
+    if (!canRequestRewardedInterstitial()) {
       grant();
 
       return;

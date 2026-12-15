@@ -26,21 +26,27 @@ export const REWARDED_INTERSTITIAL_FORMAT = "rewarded-interstitial" as const;
  */
 export const USE_PRODUCTION_REWARDED_INTERSTITIALS = true;
 
-export type RewardedInterstitialSlot = "extraLife" | "bonusItems";
+export type RewardedInterstitialSlot = "extraLife" | "bonusItems" | "extraMoves";
 
 type Placement = {
   slot: RewardedInterstitialSlot;
   productionAdUnitId: string;
 };
 
+const EXTRA_LIFE_AD_UNIT_ID = "ca-app-pub-3272330038248533/6830391327";
+
 export const REWARDED_INTERSTITIAL_PLACEMENTS = {
   extraLife: {
     slot: "extraLife",
-    productionAdUnitId: "ca-app-pub-3272330038248533/6830391327",
+    productionAdUnitId: EXTRA_LIFE_AD_UNIT_ID,
   },
   bonusItems: {
     slot: "bonusItems",
     productionAdUnitId: "ca-app-pub-3272330038248533/6168046347",
+  },
+  extraMoves: {
+    slot: "extraMoves",
+    productionAdUnitId: EXTRA_LIFE_AD_UNIT_ID,
   },
 } as const satisfies Record<RewardedInterstitialSlot, Placement>;
 
@@ -55,11 +61,11 @@ export const rewardedInterstitialAdUnitId = (slot: RewardedInterstitialSlot): st
   return ANDROID_REWARDED_INTERSTITIAL_TEST_AD_UNIT_ID;
 };
 
-/** Vita extra per l'energia. Oggetti bonus per le armi. Le mosse finite restano fuori. */
+/** Vita extra per l'energia. Oggetti bonus per le armi. Mosse extra per il popup fine mosse. */
 export const rewardedInterstitialSlotForShopAd = (
   adId: ShopAdId,
-): RewardedInterstitialSlot | null => {
-  if (adId === "moves") return null;
+): RewardedInterstitialSlot => {
+  if (adId === "moves") return "extraMoves";
   if (adId === "energy") return "extraLife";
 
   return "bonusItems";

@@ -183,7 +183,7 @@ export function ShopMarket() {
 
     const slot = rewardedInterstitialSlotForShopAd(adId);
 
-    if (!slot || !canRequestRewardedInterstitial()) {
+    if (!canRequestRewardedInterstitial()) {
       grantWatchedAd(item);
 
       return;

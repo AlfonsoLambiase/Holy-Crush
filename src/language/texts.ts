@@ -347,6 +347,13 @@ const UI_TEXTS: TextEntry[] = [
     fr: "Connecte-toi avec Google pour sauvegarder ta progression de jeu",
   },
   {
+    key: "continueAsGuest",
+    it: "Continua come ospite",
+    en: "Continue as guest",
+    es: "Continuar como invitado",
+    fr: "Continuer en tant qu'invité",
+  },
+  {
     key: "language",
     it: "Lingua",
     en: "Language",
